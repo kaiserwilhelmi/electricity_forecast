@@ -133,7 +133,7 @@ ul.plain li { margin-bottom: 8px; }
     <div class="intro">
       <h1>Electricity demand, the next 31 days</h1>
       <p>I forecast how much electricity each of the 13 U.S. grid regions will use every day for the next month, with a range for each day. A new forecast goes out once a day. Each one is frozen when it is issued and graded against what actually happened.</p>
-      <p id="howmade">The forecast uses only weather and the calendar. It runs four demand models on NOAA's ensemble of weather forecasts and on past years' weather, then averages them.</p>
+      <p id="howmade">The forecast uses weather forecasts, past weather, past demand and the calendar. It fits four demand models to the last three years of demand, runs them on NOAA's ensemble of weather forecasts and on past years' weather, then averages them.</p>
       <div class="stamp" id="stamp"></div>
     </div>
 
@@ -170,7 +170,8 @@ ul.plain li { margin-bottom: 8px; }
 
     <section>
       <h2>How it has done</h2>
-      <p>These numbers come from a backtest on weekly forecasts issued from January 2024 to November 2026, made exactly as the live forecast is made, with only data available at the time. The settings were chosen on 2020 to 2023 and then frozen before scoring this period.</p>
+      <p>These numbers come from a backtest on weekly forecasts issued from January 2024 to November 2026, made with the same models and settings as the live forecast and with only data available at the time. The settings were chosen on 2020 to 2023 and then frozen before scoring this period. The backtest differs from the live forecast in a few ways. The live forecast does not yet correct for the last day's demand error, because EIA's file has not posted those hours when it runs. The backtest used 11 NOAA weather forecasts, where the live run uses 31. It used EIA's final data and actual weather for the morning of the issue day. Its forecasts were weekly, not daily. And I revised how the ranges are set after I had seen how they did on this period, so the range coverage below is not a clean test.</p>
+      <p>The live forecast does not yet use the last day's demand, so its first week will likely miss by more than these backtest figures.</p>
       <div class="seg" role="group" aria-label="Accuracy for"><button type="button" id="acc-reg" aria-pressed="true">Texas</button><button type="button" id="acc-all" aria-pressed="false">All 13 regions</button></div>
       <p class="small" id="acccap" style="margin-top:10px"></p>
       <div class="tscroll acc-table"><table id="acc"></table></div>
@@ -498,7 +499,7 @@ function start(data) {
   D = data; if (!D.regions[reg]) reg = "TEX";
   const m = D.members, live = 31;
   document.getElementById("banner").hidden = !D.sample;
-  document.getElementById("howmade").textContent = `The forecast uses only weather and the calendar. It runs four demand models on NOAA's ensemble of weather forecasts (${live} forecasts in the live run${D.sample ? `; this sample and the backtest used ${m}` : ""}) and on past years' weather, then averages them.`;
+  document.getElementById("howmade").textContent = `The forecast uses weather forecasts, past weather, past demand and the calendar. It fits four demand models to the last three years of demand, runs them on NOAA's ensemble of weather forecasts (${live} forecasts in the live run${D.sample ? `; this sample and the backtest used ${m}` : ""}) and on past years' weather, then averages them.`;
   const iss = new Date(D.issued_utc.replace(" ", "T") + ":00Z");
   const local = iss.toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZoneName: "short" });
   document.getElementById("stamp").innerHTML = `<span>Issued <b>${fmtD(D.origin)}, ${D.issued_utc.slice(11)} UTC</b>${(+D.issued_utc.slice(11, 13) * 60 + +D.issued_utc.slice(14, 16)) > 17 * 60 ? " (later than the usual 16:23 UTC)" : ""}${new Date().getTimezoneOffset() ? ` (${local})` : ""}</span><span>Days 1 to 31: <b>${fmtD(D.regions.TEX.days[0].d)} to ${fmtD(D.regions.TEX.days[30].d)}</b></span><span>Weather: <b>${m} NOAA forecasts${D.sample ? " in this sample" : ""} + past years</b></span>`;
