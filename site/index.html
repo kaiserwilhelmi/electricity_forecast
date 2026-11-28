@@ -162,6 +162,7 @@ ul.plain li { margin-bottom: 8px; }
         <div id="chart" tabindex="0" aria-label="Chart. Use the left and right arrow keys to move between days."></div>
         <div class="figs" id="figs"></div>
         <div class="keys" id="keys"></div>
+        <p class="small" id="skill">Past day 14 this is a normal-weather outlook. In the 2024 to 2026 backtest it was about 17% more accurate than the normal for the date, and no better than the same models run on past years' weather (1.6% better, not a significant difference).</p>
         <p class="tail" id="tail" hidden></p>
         <div id="hstat" hidden></div>
         <details class="nums" id="numsbox"><summary>Show the numbers</summary><div class="tscroll"><table id="numtable"></table></div></details>
@@ -270,7 +271,7 @@ function figs(r) {
 }
 
 // ---------- shared chart frame: real pixel width, phone aspect
-const tanc = (x, f) => x < f.L + 22 ? "start" : x > f.W - f.R - 22 ? "end" : "middle";
+const tanc = (x, f) => x < f.L + 22 ? "start" : "middle";   // the right side has the axis margin to run into
 function frame(el) {
   const W = Math.max(280, Math.round(el.clientWidth || 600)), narrow = W < 480;
   return { W, H: narrow ? Math.round(W * 1.0) : Math.round(Math.min(380, W * 0.5)), L: 4, R: narrow ? 46 : 54, T: 12, B: 26, narrow, fs: narrow ? 12 : 12.5 };
@@ -308,6 +309,9 @@ function chart(r) {
   yaxis(s, f, lo, hi, c, Y);
   const xi = X(off - 0.5);
   s.push(`<line x1="${xi}" x2="${xi}" y1="${f.T}" y2="${f.H - f.B}" stroke="${c.rule2}"/><text x="${xi + 4}" y="${f.T + 2}" font-size="${f.fs}" fill="${c.faint}" dominant-baseline="hanging">issued</text>`);
+  // past day 14 the weather forecast adds no measurable skill: label that part of the forecast as an outlook
+  if (n > off + 14) { const xo = X(off + 13.5);
+    s.push(`<line x1="${xo}" x2="${xo}" y1="${f.T}" y2="${f.H - f.B}" stroke="${c.rule2}" stroke-dasharray="3 4"/><text x="${f.W - f.R - 4}" y="${f.T + 2}" text-anchor="end" font-size="${f.fs}" fill="${c.faint}" dominant-baseline="hanging" paint-order="stroke" stroke="${c.ink2}" stroke-width="4" stroke-linejoin="round">${f.narrow ? `<tspan x="${f.W - f.R - 4}">Normal-weather</tspan><tspan x="${f.W - f.R - 4}" dy="1.25em">outlook</tspan>` : "Normal-weather outlook"}</text>`); }
   // earlier forecasts, in runs of consecutive days
   const runs = []; let cur = [];
   hist.forEach((h, i) => { if (h.past) cur.push([i, h.past]); else if (cur.length) { runs.push(cur); cur = []; } }); if (cur.length) runs.push(cur);

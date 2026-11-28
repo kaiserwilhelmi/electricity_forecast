@@ -48,8 +48,9 @@ The backtest differs from the live forecast in these ways:
 
 The live forecast does not yet use the last day's demand, so its first week will likely miss by more than these
 backtest figures. Held out, the average miss on daily totals was 2.4% for day 1, 3.3% for days 2 to 7, 5.2% for days
-8 to 14 and 6.1% for days 15 to 31. The forecast beat every simple benchmark through day 14 and tied running the same
-models on past years' weather after that. The grid operators' own day-ahead forecasts were more accurate than mine in
+8 to 14 and 6.1% for days 15 to 31. The forecast beat every simple benchmark through day 14. Past day 14 it is a normal-weather outlook: about 17% more
+accurate than the normal for the date, and no better than the same models run on past years' weather (1.6% lower
+pinball loss, Holm p = 0.18). The grid operators' own day-ahead forecasts were more accurate than mine in
 seven regions and on daily peaks.
 
 ## Running it
