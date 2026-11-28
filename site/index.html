@@ -61,8 +61,20 @@ a { color: var(--steel, #7cc7f2); }
 @media (pointer: coarse) { .seg button { min-height: 44px; } }
 .spanrow { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; margin: 4px 0 10px; color: var(--faint, #7d89a1); font-size: 13px; }
 .spanrow .seg button { padding: 7px 10px; font-size: 13.5px; }
-.figs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 12px 0 8px; }
-@media (max-width: 520px) { .figs { grid-template-columns: 1fr 1fr; } .figs .fig:first-child { grid-column: 1 / -1; } }
+.hero { margin: 10px 0 12px; }
+.hero .big { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.hero .v { font: 600 34px/1.1 var(--f-num, "IBM Plex Mono", ui-monospace, monospace); color: var(--paper, #eef2f8); letter-spacing: -.01em; }
+.hero .u { font: 16px var(--f-body, sans-serif); color: var(--pencil, #aab5c7); }
+.hero .d { font: 600 17px var(--f-num, "IBM Plex Mono", monospace); color: var(--steel, #7cc7f2); }
+.hero .k { color: var(--pencil, #aab5c7); font-size: 15px; margin-top: 2px; }
+.hero .s { color: var(--faint, #7d89a1); font-size: 13.5px; }
+.pills { display: flex; justify-content: space-between; gap: 2px; border-top: 1px solid var(--rule, #25324a); padding: 10px 0 4px; }
+.pills button { appearance: none; border: 0; background: transparent; color: var(--paper, #eef2f8); font: 600 15px/1 var(--f-body, sans-serif); padding: 10px 0; flex: 1 1 0; border-radius: 8px; cursor: pointer; min-height: 40px; }
+.pills button[aria-pressed="true"] { background: var(--ink-3, #172135); color: var(--steel, #7cc7f2); }
+.pills button:focus-visible { outline: 2px solid var(--steel, #7cc7f2); outline-offset: 1px; }
+.pillnote { margin: 0 0 6px; font-size: 12.5px; color: var(--faint, #7d89a1); }
+@media (max-width: 600px) { .panel { padding: 14px 12px; } #chart { margin: 0 -12px 0 -4px; } .hero .v { font-size: 32px; } }
+.figs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 18px; margin: 14px 0 8px; padding-top: 12px; border-top: 1px solid var(--rule, #25324a); }
 .fig .v { font: 22px/1.2 var(--f-num, "IBM Plex Mono", ui-monospace, monospace); color: var(--paper, #eef2f8); }
 .fig .k { color: var(--pencil, #aab5c7); font-size: 13px; }
 .fig .s { color: var(--faint, #7d89a1); font-size: 12.5px; }
@@ -143,15 +155,12 @@ ul.plain li { margin-bottom: 8px; }
             <button type="button" id="m-peak" aria-pressed="false">Daily peak</button>
           </div>
         </div>
-        <div class="figs" id="figs"></div>
-        <div class="spanrow">
-          <span>Forecast</span>
-          <div class="seg" role="group" aria-label="Forecast view"><button type="button" data-span="1m" aria-pressed="true">Next 31 days</button></div>
-          <span>Track record</span>
-          <div class="seg" role="group" aria-label="Track record span"><button type="button" data-span="1" aria-pressed="false">1Y</button><button type="button" data-span="3" aria-pressed="false">3Y</button><button type="button" data-span="5" aria-pressed="false">5Y</button><button type="button" data-span="10" aria-pressed="false">10Y</button><button type="button" data-span="max" aria-pressed="false">All</button></div>
-        </div>
+        <div class="hero" id="hero"></div>
+        <div class="pills" role="group" aria-label="Chart span: the 31-day forecast, or the track record over past years"><button type="button" data-span="1m" aria-pressed="true">31D</button><button type="button" data-span="1" aria-pressed="false">1Y</button><button type="button" data-span="3" aria-pressed="false">3Y</button><button type="button" data-span="5" aria-pressed="false">5Y</button><button type="button" data-span="10" aria-pressed="false">10Y</button><button type="button" data-span="max" aria-pressed="false">All</button></div>
+        <p class="pillnote" id="pillnote"></p>
         <div class="readout" id="readout" aria-live="polite"></div>
         <div id="chart" tabindex="0" aria-label="Chart. Use the left and right arrow keys to move between days."></div>
+        <div class="figs" id="figs"></div>
         <div class="keys" id="keys"></div>
         <p class="tail" id="tail" hidden></p>
         <div id="hstat" hidden></div>
@@ -241,29 +250,34 @@ function tiles() {
 
 // ---------- headline figures
 function figs(r) {
-  const x = r.days[0][meas], wk = r.days.slice(0, 7), mo = r.days, pk = meas === "peak";
+  const x = r.days[0][meas], wk = r.days.slice(0, 7), mo = r.days, pk = meas === "peak", h = hol(r.days[0].d), n1 = normalOf(x);
   const sum = a => a.reduce((s, d) => s + d[meas].q50, 0);
+  const dvs = n1 != null ? (x.q50 / n1 - 1) * 100 : null;
+  document.getElementById("hero").innerHTML = `<div class="big"><span class="v">${f0(x.q50)}</span><span class="u">${unit()}</span>${dvs != null ? `<span class="d">${dvs >= 0 ? "▲" : "▼"} ${Math.abs(dvs).toFixed(1)}%</span>` : ""}</div>` +
+    `<div class="k">${pk ? "Peak hour" : "Daily total"} forecast for ${fmtW(r.days[0].d)}${h ? " (" + h + ")" : ""}${dvs != null ? `, ${Math.abs(dvs).toFixed(1)}% ${dvs >= 0 ? "above" : "below"} normal` : ""}</div>` +
+    `<div class="s">8 in 10 chance between ${f0(x.q10)} and ${f0(x.q90)} ${unit()}</div>`;
   let cells;
-  const d1 = [`${f0(x.q50)} ${unit()}`, `Day 1, ${fmtW(r.days[0].d)}${hol(r.days[0].d) ? " (" + hol(r.days[0].d) + ")" : ""}`, `8 in 10 chance between ${f0(x.q10)} and ${f0(x.q90)} ${unit()}`];
   if (pk) {
     const a = Math.max(...wk.map(d => d.peak.q50)), b = Math.max(...mo.map(d => d.peak.q50));
-    cells = [d1, [`${f0(a)} GW`, "Highest middle forecast, days 1 to 7", ""], [`${f0(b)} GW`, "Highest middle forecast, all 31 days", ""]];
+    cells = [[`${f0(a)} GW`, "Highest middle forecast, days 1 to 7", ""], [`${f0(b)} GW`, "Highest middle forecast, all 31 days", ""]];
   } else {
     const a = sum(wk), b = sum(mo), dv = dev7(r);
-    cells = [d1, [`about ${(r2(a) / 1000).toLocaleString("en-US")} TWh`, "Days 1 to 7, sum of the daily middles", dv ? `${Math.abs(dv.v).toFixed(1)}% ${dv.v >= 0 ? "above" : "below"} normal` : ""], [`about ${(r2(b) / 1000).toLocaleString("en-US")} TWh`, "All 31 days, sum of the daily middles", ""]];
+    cells = [[`about ${(r2(a) / 1000).toLocaleString("en-US")} TWh`, "Days 1 to 7, sum of the daily middles", dv ? `${Math.abs(dv.v).toFixed(1)}% ${dv.v >= 0 ? "above" : "below"} normal` : ""], [`about ${(r2(b) / 1000).toLocaleString("en-US")} TWh`, "All 31 days, sum of the daily middles", ""]];
   }
   document.getElementById("figs").innerHTML = cells.map(c => `<div class="fig"><div class="v">${c[0]}</div><div class="k">${c[1]}</div>${c[2] ? `<div class="s">${c[2]}</div>` : ""}</div>`).join("");
+  document.getElementById("pillnote").textContent = span === "1m" ? "Last 4 weeks and the next 31 days" : "Track record: what happened, and the forecast made 1 to 7 days before";
 }
 
 // ---------- shared chart frame: real pixel width, phone aspect
+const tanc = (x, f) => x < f.L + 22 ? "start" : x > f.W - f.R - 22 ? "end" : "middle";
 function frame(el) {
   const W = Math.max(280, Math.round(el.clientWidth || 600)), narrow = W < 480;
-  return { W, H: narrow ? Math.round(W * 0.78) : Math.round(Math.min(340, W * 0.5)), L: 44, R: 8, T: 10, B: 26, narrow, fs: 11.5 };
+  return { W, H: narrow ? Math.round(W * 1.0) : Math.round(Math.min(380, W * 0.5)), L: 4, R: narrow ? 46 : 54, T: 12, B: 26, narrow, fs: narrow ? 12 : 12.5 };
 }
 function yaxis(s, f, lo, hi, c, Y) {
   const step = [1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000].find(q => (hi - lo) / q <= (f.narrow ? 5 : 6)) || 2000;
-  for (let v = Math.ceil(lo / step) * step; v <= hi; v += step) s.push(`<line x1="${f.L}" x2="${f.W - f.R}" y1="${Y(v)}" y2="${Y(v)}" stroke="${c.rule}"/><text x="${f.L - 6}" y="${Y(v) + 4}" text-anchor="end" font-size="${f.fs}" fill="${c.faint}" font-family="IBM Plex Mono, monospace">${v.toLocaleString("en-US")}</text>`);
-  s.push(`<text x="2" y="${f.T + 2}" font-size="${f.fs}" fill="${c.faint}" dominant-baseline="hanging">${unit()}</text>`);
+  for (let v = Math.ceil(lo / step) * step; v <= hi; v += step) s.push(`<line x1="${f.L}" x2="${f.W - f.R}" y1="${Y(v)}" y2="${Y(v)}" stroke="${c.rule}"/><text x="${f.W - 2}" y="${Y(v) + 4}" text-anchor="end" font-size="${f.fs}" fill="${c.pencil}" font-family="IBM Plex Mono, monospace">${v.toLocaleString("en-US")}</text>`);
+  s.push(`<line x1="${f.W - f.R}" x2="${f.W - f.R}" y1="${f.T}" y2="${f.H - f.B}" stroke="${c.rule}"/><line x1="${f.L}" x2="${f.W - f.R}" y1="${f.H - f.B}" y2="${f.H - f.B}" stroke="${c.rule2}"/>`);
 }
 function scrub(el, n, X, f, onPick) {
   const svg = el.querySelector("svg");
@@ -320,7 +334,7 @@ function chart(r) {
   });
   // Mondays (every other one on a phone) and holiday ticks
   let mi = 0;
-  all.forEach((p, i) => { if (dt(p.d).getUTCDay() === 1) { if (!f.narrow || mi % 2 === 0) s.push(`<text x="${X(i)}" y="${f.H - 8}" text-anchor="middle" font-size="${f.fs}" fill="${c.faint}">${fmtD(p.d)}</text>`); mi++; }
+  all.forEach((p, i) => { if (dt(p.d).getUTCDay() === 1) { if (!f.narrow || mi % 2 === 0) s.push(`<line x1="${X(i)}" x2="${X(i)}" y1="${f.T}" y2="${f.H - f.B}" stroke="${c.rule}" stroke-opacity=".7"/><text x="${X(i)}" y="${f.H - 8}" text-anchor="${tanc(X(i), f)}" font-size="${f.fs}" fill="${c.faint}">${fmtD(p.d)}</text>`); mi++; }
     if (hol(p.d)) s.push(`<line x1="${X(i)}" x2="${X(i)}" y1="${f.H - f.B - 6}" y2="${f.H - f.B}" stroke="${c.watch}" stroke-width="2"/>${f.narrow ? "" : `<text x="${X(i)}" y="${f.H - f.B - 9}" text-anchor="middle" font-size="${f.fs - 1}" fill="${c.faint}">${hol(p.d)}</text>`}`); });
   s.push(`<line id="hl" x1="0" x2="0" y1="${f.T}" y2="${f.H - f.B}" stroke="${c.paper}" stroke-opacity=".55" visibility="hidden"/><rect x="${f.L}" y="${f.T}" width="${f.W - f.L - f.R}" height="${f.H - f.T - f.B}" fill="transparent"/></svg>`);
   el.innerHTML = s.join("");
@@ -405,8 +419,8 @@ function history(code) {
   if (hi0 > 0) vline(hi0, f.narrow ? "test" : "held-out test");
   const yrs = (Date.parse(pts[n - 1].d) - Date.parse(pts[0].d)) / 3.156e10, every = yrs > 7 || (f.narrow && yrs > 3.5) ? 2 : 1;
   pts.forEach((p, i) => { if (!i) return; const q = pts[i - 1], y = +p.d.slice(0, 4), m = +p.d.slice(5, 7);
-    if (years <= 1) { if (m !== +q.d.slice(5, 7) && m % (f.narrow ? 3 : 2) === 1) s.push(`<text x="${X(i)}" y="${f.H - 8}" text-anchor="middle" font-size="${f.fs}" fill="${c.faint}">${dt(p.d).toLocaleDateString("en-US", { month: "short", year: "2-digit", timeZone: "UTC" })}</text>`); }
-    else if (y !== +q.d.slice(0, 4) && y % every === 0) s.push(`<text x="${X(i)}" y="${f.H - 8}" text-anchor="middle" font-size="${f.fs}" fill="${c.faint}">${y}</text>`); });
+    if (years <= 1) { if (m !== +q.d.slice(5, 7) && m % (f.narrow ? 3 : 2) === 1) s.push(`<line x1="${X(i)}" x2="${X(i)}" y1="${f.T}" y2="${f.H - f.B}" stroke="${c.rule}" stroke-opacity=".7"/><text x="${X(i)}" y="${f.H - 8}" text-anchor="${tanc(X(i), f)}" font-size="${f.fs}" fill="${c.faint}">${dt(p.d).toLocaleDateString("en-US", { month: "short", year: "2-digit", timeZone: "UTC" })}</text>`); }
+    else if (y !== +q.d.slice(0, 4) && y % every === 0) s.push(`<line x1="${X(i)}" x2="${X(i)}" y1="${f.T}" y2="${f.H - f.B}" stroke="${c.rule}" stroke-opacity=".7"/><text x="${X(i)}" y="${f.H - 8}" text-anchor="${tanc(X(i), f)}" font-size="${f.fs}" fill="${c.faint}">${y}</text>`); });
   s.push(`<line id="hl" x1="0" x2="0" y1="${f.T}" y2="${f.H - f.B}" stroke="${c.paper}" stroke-opacity=".55" visibility="hidden"/><rect x="${f.L}" y="${f.T}" width="${f.W - f.L - f.R}" height="${f.H - f.T - f.B}" fill="transparent"/></svg>`);
   el.innerHTML = s.join("");
   // stat lines, tuning and held-out kept apart
