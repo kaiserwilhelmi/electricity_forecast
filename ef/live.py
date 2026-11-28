@@ -1,6 +1,8 @@
 """Daily 31-day forecast. Run once a day at 16:23 UTC by GitHub Actions; the result is frozen in forecasts/ and its
 SHA-256 is added to forecasts/record.csv. Every rule follows the backtest (see README); only the inputs are live:
-all 31 GEFS members instead of 11, and the D run's steps 0-21 for the issue day's hours instead of ERA5.
+all 31 GEFS members instead of 11, and the D run's steps 0-21 for the issue day's hours instead of ERA5. The run stops
+with a non-zero exit, freezing nothing, if any GEFS file is missing, any region has fewer than 29 complete members, any quantile is not finite,
+or weather ends before D 12Z, so the 18:23 UTC retry can run.
 
 Usage: python -m ef.live [YYYY-MM-DD]   (default: today in UTC)"""
 import sys, os, json, glob, hashlib, subprocess, time, numpy as np, pandas as pd
@@ -8,6 +10,8 @@ from . import core as E, bench as B, demand as DM, weather as WX
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ISSUE_H, R_DRAWS, N_CLIM = 16, 8, 10
+METHOD = "v1-no-correction"   # the recent-error correction rarely has its hours live; see README
+MIN_MEMBERS = 29
 TUNED = json.load(open(f"{ROOT}/data/static/tuned.json")); PHI = TUNED["phi"]; WMAP = TUNED["w"]
 BIAS = {k: pd.read_parquet(f"{ROOT}/data/static/{k}.parquet") for k in ("gefs_bias", "gefs_bias_hour", "gefs_bias_td")}
 RDIR = f"{ROOT}/data/resid"
@@ -132,24 +136,59 @@ def main(D=None):
     log["era5_hours_added"] = WX.update_era5(); log["analysis_hours"] = WX.update_analysis(D)
     log["era5_through"] = str(WX.last_hour("era5"))
     recs, log["gefs"] = WX.gefs_members(D)
+    if log["gefs"]["missing"]: fail(f"{log['gefs']['missing']} of {log['gefs']['requested']} GEFS files could not be read")
     print("inputs ready", round(time.time() - t0), "s", log["gefs"], flush=True)
     dem = DM.load(D - pd.DateOffset(years=6)); wx = WX.load()
     cal = cal_table(dem)
+    an_last = min(w.index.max() for w in wx.values())
+    if an_last < D + pd.Timedelta(hours=12): fail(f"weather ends {an_last}, before {D:%Y-%m-%d} 12:00 UTC")
     regions = {reg: run_region(reg, D, dem, wx, recs, None, cal) for reg in E.REGIONS}
+    check(regions)
+    nulls = [r for r, x in regions.items() if x["e_last"] is None]
+    if nulls: print(f"::warning::recent-error correction not applied (e_last null) in {len(nulls)} of {len(regions)} regions: {' '.join(nulls)}", flush=True)
+    run = {k: os.environ.get(v) for k, v in (("run_id", "GITHUB_RUN_ID"), ("event", "GITHUB_EVENT_NAME"), ("workflow_sha", "GITHUB_SHA"))}
+    run["trigger"] = "scheduled" if run["event"] == "schedule" else "manual"
     sha = subprocess.run(["git", "-C", ROOT, "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip() or None
     F = {"origin": D.strftime("%Y-%m-%d"), "issued_utc": pd.Timestamp.now("UTC").strftime("%Y-%m-%d %H:%M"), "code_commit": sha,
          "members": len({r[0] for r in recs}), "settings": {"phi": PHI, "w": WMAP, "quantiles": [float(q) for q in E.QUANTILES]},
-         "units": {"total": "MWh", "peak": "MW"}, "inputs": log, "regions": regions}
+         "units": {"total": "MWh", "peak": "MW"}, "method": METHOD, "run": run, "e_last_null": nulls, "inputs": log, "regions": regions}
     os.makedirs(f"{ROOT}/forecasts/{D:%Y}", exist_ok=True)
     path = f"{ROOT}/forecasts/{D:%Y}/{D:%Y-%m-%d}.json"
     if os.path.exists(path): raise SystemExit(f"{path} already exists: a frozen forecast is never overwritten")
-    body = json.dumps(F, separators=(",", ":"), default=float).encode()
+    body = json.dumps(F, separators=(",", ":"), default=float, allow_nan=False).encode()
     open(path, "wb").write(body)
     rec = f"{ROOT}/forecasts/record.csv"; new = not os.path.exists(rec)
     with open(rec, "a") as fh:
         if new: fh.write("origin,issued_utc,file,sha256,bytes\n")
         fh.write(f"{F['origin']},{F['issued_utc']},{os.path.relpath(path, ROOT)},{hashlib.sha256(body).hexdigest()},{len(body)}\n")
-    print("wrote", path, round(time.time() - t0), "s")
+    runs(F["origin"], F["issued_utc"], "made", METHOD, run, hashlib.sha256(body).hexdigest())
+    print("wrote", path, "sha256", hashlib.sha256(body).hexdigest(), round(time.time() - t0), "s")
+    summ = os.environ.get("GITHUB_STEP_SUMMARY")
+    if summ:
+        with open(summ, "a") as fh:
+            fh.write(f"Forecast {F['origin']} frozen. SHA-256 `{hashlib.sha256(body).hexdigest()}`. Method {METHOD}. "
+                     f"Correction missing in {len(nulls)} of {len(regions)} regions.\n")
+
+def fail(msg):
+    print(f"::error::{msg}", flush=True); raise SystemExit(1)
+
+def check(regions):
+    """Nothing is frozen unless every region ran on enough complete members and every quantile is finite."""
+    for reg, r in regions.items():
+        if r["paths"]["ens"] < MIN_MEMBERS: fail(f"{reg}: {r['paths']['ens']} complete weather members, need {MIN_MEMBERS}")
+        if len(r["days"]) != 31: fail(f"{reg}: {len(r['days'])} days")
+        for x in r["days"]:
+            for m in ("total", "peak"):
+                for key in ("q", "q_raw", "pastwx"):
+                    q = np.array(x[m][key], float)
+                    if len(q) != 19 or not np.isfinite(q).all() or (np.diff(q) < 0).any(): fail(f"{reg} {x['d']} {m} {key}: bad quantiles")
+
+def runs(origin, issued, status, method, run, sha):
+    """forecasts/runs.csv: one row per scheduled or manual run that made or missed a forecast (record.csv stays as is)."""
+    f = f"{ROOT}/forecasts/runs.csv"; new = not os.path.exists(f)
+    with open(f, "a") as fh:
+        if new: fh.write("origin,issued_utc,status,method,trigger,event,run_id,workflow_sha,sha256\n")
+        fh.write(",".join(str(v or "") for v in (origin, issued, status, method, run.get("trigger"), run.get("event"), run.get("run_id"), run.get("workflow_sha"), sha)) + "\n")
 
 if __name__ == "__main__":
     main(sys.argv[1] if len(sys.argv) > 1 else None)

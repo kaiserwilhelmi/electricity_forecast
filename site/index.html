@@ -495,7 +495,7 @@ function acc() {
   if (LV && LV.first) {
     const g = (LV.groups.total || {}), fy = s => new Date(s + "T12:00:00Z").toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
     const bits = Object.keys(g).map(k => `${k}: ${g[k].model.toFixed(1)}% on ${g[k].n.toLocaleString("en-US")} region-days` + (g[k].op != null ? ` (grid operators ${g[k].op.toFixed(1)}% on ${g[k].op_n.toLocaleString("en-US")})` : ""));
-    lp.textContent = `Live record since ${fy(LV.first)}, daily totals, all regions: average miss ${bits.join("; ")}. ` + (bits.length ? "That is too short a record to compare with the benchmarks yet; I'll do that after 90 days for days 1 to 7 and a year for days 8 to 31." : "");
+    lp.textContent = `Live record since ${fy(LV.first)}, daily totals, all regions, scheduled runs only${LV.method === "v1-no-correction" ? ", made without the recent-error correction" : ""}: average miss ${bits.join("; ")}. ` + (bits.length ? "That is too short a record to compare with the benchmarks yet; I'll do that after 90 days for days 1 to 7 and a year for days 8 to 31." : "");
     lp.hidden = !bits.length;
   }
 }

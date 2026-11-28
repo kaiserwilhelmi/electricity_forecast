@@ -11,6 +11,13 @@ file first appeared and that it has not changed since. Forecasts are graded in `
 target day has ended and EIA has posted all 24 hours. A scored row is never rescored, and the actual used is stored
 with it.
 
+`forecasts/runs.csv` logs every run that made or missed a forecast, with its method, trigger, GitHub run id and
+commit. The first forecast (Nov 28 2026) was a manual run; the headline live record on the page counts scheduled runs
+only, one method at a time. Forecasts made as `v1-no-correction` ran without the recent-error correction. Each run
+re-hashes every frozen file against `record.csv` and stops if one has changed. It also stops, freezing nothing, if any
+GEFS file is missing, any quantile is not finite, or weather ends before 12:00 UTC on the issue day, so the 18:23 UTC
+retry can run. If both runs fail, the day is logged as missed.
+
 ## How it works
 
 - **Demand.** Hourly demand by balancing authority from EIA's six-month BALANCE files, summed into the 13 regions

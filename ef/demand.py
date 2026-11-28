@@ -78,6 +78,9 @@ def update(now=None):
     log = []; a = pd.concat([fetch(n, log) for n in names], ignore_index=True)
     a = a[a.utc_end > ctx]
     bas = pd.read_csv(f"{ROOT}/data/static/ba_regions.csv")
+    # last posted hour per BA, logged with each forecast to pin down when the needed hours reach the file
+    lb = a[(a.d_raw > 0) & a.ba.isin(bas.ba)].groupby("ba").utc_end.max()
+    log[-1]["ba_last_hour_end_utc"] = {b: t.strftime("%Y-%m-%d %H:%M") for b, t in lb.items()}
     r = build(a, bas, start)
     # rewrite the monthly files the window touches, keeping rows before `start`
     for (y, mo), g in r.groupby([r.utc.dt.year, r.utc.dt.month]):

@@ -8,9 +8,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
-  pages: write
-  id-token: write
+  contents: read
 
 concurrency:
   group: daily-forecast
@@ -20,52 +18,91 @@ jobs:
   forecast:
     runs-on: ubuntu-latest
     timeout-minutes: 90
+    permissions:
+      contents: write
+    outputs:
+      made: ${{ steps.run.outputs.made }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           ref: main
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.13"
           cache: pip
       - run: pip install -r requirements.txt
 
+      - name: Check the frozen record
+        run: python -m ef.verify
+
       - name: Forecast (skipped when today's file exists)
         id: run
         run: |
           D=$(date -u +%Y-%m-%d)
+          echo "day=$D" >> "$GITHUB_OUTPUT"
           if [ -f "forecasts/${D:0:4}/$D.json" ]; then echo "already frozen"; echo "made=no" >> "$GITHUB_OUTPUT"; exit 0; fi
           python -m ef.live "$D"
+          python -m ef.verify
           echo "made=yes" >> "$GITHUB_OUTPUT"
+
+      - name: Set up git
+        if: always()
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          cat > /tmp/push.sh <<'SH'
+          for i in 1 2 3; do
+            if git pull --rebase origin main && git push origin HEAD:main; then exit 0; fi
+            sleep 15
+          done
+          echo "::error::push failed three times"; exit 1
+          SH
+
+      # the frozen forecast is pushed on its own, before anything else can fail
+      - name: Push the frozen forecast
+        if: steps.run.outputs.made == 'yes'
+        run: |
+          git add forecasts data
+          git commit -m "Forecast ${{ steps.run.outputs.day }}"
+          bash /tmp/push.sh
 
       - name: Grade earlier forecasts and build the page
         if: steps.run.outputs.made == 'yes'
         run: |
           python -m ef.grade
           python -m ef.page
+          git add results site
+          git diff --cached --quiet || git commit -m "Grades and page ${{ steps.run.outputs.day }}"
+          bash /tmp/push.sh
 
-      - name: Commit (never force)
-        if: steps.run.outputs.made == 'yes'
+      - name: Record a missed day
+        if: failure() && github.event.schedule == '23 18 * * *'
         run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add forecasts data results site
-          git commit -m "Forecast $(date -u +%Y-%m-%d)"
-          for i in 1 2 3; do git pull --rebase origin main && git push origin HEAD:main && break; sleep 15; done
+          D=${{ steps.run.outputs.day }}; [ -n "$D" ] || D=$(date -u +%Y-%m-%d)
+          git checkout -- . && git clean -fdq forecasts
+          git pull --rebase origin main
+          if [ ! -f "forecasts/${D:0:4}/$D.json" ]; then
+            python -m ef.verify missed "$D"
+            git add forecasts/runs.csv
+            git commit -m "Missed forecast $D"
+            bash /tmp/push.sh
+          fi
 
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v5
         if: steps.run.outputs.made == 'yes'
         with:
           path: site
 
   deploy:
     needs: forecast
-    if: needs.forecast.result == 'success'
+    if: needs.forecast.result == 'success' && needs.forecast.outputs.made == 'yes'
     runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - id: deployment
-        uses: actions/deploy-pages@v4
-        continue-on-error: true
+        uses: actions/deploy-pages@v5

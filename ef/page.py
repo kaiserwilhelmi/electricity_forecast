@@ -108,7 +108,16 @@ def live_summary(o):
     """Live record so far, by report group, pooled over regions: days scored and average miss of each forecast."""
     f = f"{ROOT}/results/live_scores.csv"
     if not os.path.exists(f): return {"first": None, "groups": {}}
-    s = pd.read_csv(f); s["group"] = s.lead.map(B.group_of); out = {"first": str(s.origin.min()), "groups": {}}
+    s = pd.read_csv(f)
+    # headline record: scheduled runs only, one method at a time (the latest); manual runs are graded but left out here
+    rf = f"{ROOT}/forecasts/runs.csv"
+    if os.path.exists(rf):
+        rr = pd.read_csv(rf, dtype=str); rr = rr[(rr.status == "made") & (rr.trigger == "scheduled")]
+        meth = rr.method.iloc[-1] if len(rr) else None
+        s = s[s.origin.astype(str).str[:10].isin(set(rr.origin[rr.method == meth]))]
+    else: meth = None
+    if s.empty: return {"first": None, "method": meth, "groups": {}}
+    s["group"] = s.lead.map(B.group_of); out = {"first": str(s.origin.min()), "method": meth, "groups": {}}
     for m in ("total", "peak"):
         for g, x in s[s.measure == m].groupby("group"):
             r = {"n": int(len(x)), "model": round(100 * x.model_ape.mean(), 2)}
