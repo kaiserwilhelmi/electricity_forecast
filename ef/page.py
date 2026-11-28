@@ -77,11 +77,32 @@ def main():
         json.dump(rec, open(f"{SITE}/hist_{reg}.json", "w"), separators=(",", ":"))
     out["accuracy"] = json.load(open(f"{ST}/accuracy_backtest.json"))
     out["live"] = live_summary(o)
+    out["check"] = latest_check(FS, dem)
     hn = USFederalHolidayCalendar().holidays(o - pd.Timedelta(days=40), o + pd.Timedelta(days=40), return_name=True)
     out["holidays"] = {d.strftime("%Y-%m-%d"): n.replace("Thanksgiving Day", "Thanksgiving").replace("Christmas Day", "Christmas") for d, n in hn.items()}
     json.dump(out, open(f"{SITE}/data.json", "w"), separators=(",", ":"))
     json.dump(card, open(f"{SITE}/card.json", "w"), separators=(",", ":"))
     print("page data for", F["origin"])
+
+def latest_check(FS, dem):
+    """The newest day that has both a day-ahead live forecast and EIA's posted actual, region by region. Actuals here
+    are the latest EIA figures (they can still be revised); the permanent grade is in results/live_scores.csv."""
+    fc = {}
+    for oo, F in FS.items():
+        for reg, R in F["regions"].items():
+            x = R["days"][0]; fc.setdefault(x["d"], {})[reg] = (F["origin"], x)
+    acts = {reg: B.actual_daily(dem, reg)[0] for reg in E.REGIONS}
+    for d in sorted(fc, reverse=True):
+        rows = {}
+        for reg, (org, x) in fc[d].items():
+            y = float(acts[reg]["total"].get(pd.Timestamp(d), np.nan)); q = x["total"]["q"]
+            rows[reg] = {"name": E.NAMES[reg], "q10": r2(q[1]), "q50": r2(q[9]), "q90": r2(q[17]), "actual": r2(y),
+                         "miss": None if not np.isfinite(y) else round(100 * (q[9] / y - 1), 1),
+                         "in80": None if not np.isfinite(y) else bool(q[1] <= y <= q[17])}
+        if any(r["actual"] is not None for r in rows.values()):
+            return {"d": d, "issued": fc[d][next(iter(fc[d]))][0], "lead": 1, "regions": rows}
+    first = min(fc) if fc else None
+    return {"d": None, "next": first, "issued": fc[first][next(iter(fc[first]))][0] if first else None}
 
 def live_summary(o):
     """Live record so far, by report group, pooled over regions: days scored and average miss of each forecast."""

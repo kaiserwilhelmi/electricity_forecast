@@ -105,6 +105,10 @@ td b { color: var(--paper, #eef2f8); font-weight: 600; }
 td.mine { color: var(--paper, #eef2f8); }
 .nums table { font-size: 13.5px; min-width: 460px; }
 .acc-cards { display: none; }
+table.check td .rng { display: block; font-size: 12px; color: var(--faint, #7d89a1); white-space: nowrap; }
+table.check td.yes { color: var(--steel, #7cc7f2); }
+table.check tr.all td { color: var(--paper, #eef2f8); border-bottom: 0; white-space: nowrap; }
+@media (max-width: 600px) { table.check { font-size: 14px; } table.check th, table.check td { padding-left: 10px; } }
 @media (max-width: 600px) { .acc-table { display: none; } .acc-cards { display: grid; gap: 10px; margin-top: 12px; } }
 .card { background: var(--ink-2, #0e1422); border: 1px solid var(--rule, #25324a); border-radius: 10px; padding: 12px 14px; }
 .card h3 { font-size: 16px; margin-bottom: 6px; }
@@ -168,6 +172,13 @@ ul.plain li { margin-bottom: 8px; }
         <details class="nums" id="numsbox"><summary>Show the numbers</summary><div class="tscroll"><table id="numtable"></table></div></details>
       </div>
     </div>
+
+    <section id="checksec">
+      <h2>The latest day against the forecast</h2>
+      <p id="checkcap"></p>
+      <div class="tscroll"><table id="checktab" class="check"></table></div>
+      <p class="small" id="checknote"></p>
+    </section>
 
     <section>
       <h2>How it has done</h2>
@@ -499,6 +510,29 @@ function draw() {
   if (span === "1m") chart(r); else history(reg);
 }
 
+// ---------- the newest day with both a day-ahead forecast and EIA's posted actual
+function check() {
+  const K = D.check, cap = document.getElementById("checkcap"), tab = document.getElementById("checktab"), note = document.getElementById("checknote");
+  if (!K) { document.getElementById("checksec").hidden = true; return; }
+  if (!K.d) {
+    cap.textContent = K.next ? `The first comparison will be ${fmtW(K.next)}, the first day of the forecast issued ${fmtD(K.issued)}. EIA usually posts a full day by the next morning, so it should appear with the forecast issued ${fmtD(new Date(dt(K.next).getTime() + 864e5).toISOString().slice(0, 10))}.` : "";
+    tab.innerHTML = ""; note.textContent = ""; return;
+  }
+  const rows = Object.entries(K.regions).sort((a, b) => a[1].name.localeCompare(b[1].name)), got = rows.filter(([, r]) => r.actual != null);
+  cap.textContent = `${fmtW(K.d)}${D.holidays && D.holidays[K.d] ? ` (${D.holidays[K.d]})` : ""}: ${K.backtest ? "the backtest forecast" : "the forecast"} issued ${fmtD(K.issued)}, ${K.lead === 1 ? "one day" : K.lead + " days"} ahead, against the daily total EIA has posted so far, in GWh.`;
+  let h = `<tr><th>Region</th><th>Forecast</th><th>Actual</th><th>Miss</th><th>Range</th></tr>`;
+  for (const [, r] of rows) {
+    const miss = r.miss == null ? "–" : `${r.miss > 0 ? "+" : r.miss < 0 ? "−" : ""}${Math.abs(r.miss).toFixed(1)}%`;
+    h += `<tr><td>${r.name}</td><td><b>${f0(r.q50)}</b><span class="rng">${f0(r.q10)} to ${f0(r.q90)}</span></td><td>${r.actual == null ? "not posted" : f0(r.actual)}</td><td>${miss}</td><td class="${r.in80 ? "yes" : ""}">${r.in80 == null ? "–" : r.in80 ? "In" : "Out"}</td></tr>`;
+  }
+  if (got.length) {
+    const avg = got.reduce((s, [, r]) => s + Math.abs(r.miss), 0) / got.length, n80 = got.filter(([, r]) => r.in80).length;
+    h += `<tr class="all"><td>All posted</td><td></td><td></td><td>${avg.toFixed(1)}%</td><td>${n80} of ${got.length} in</td></tr>`;
+  }
+  tab.innerHTML = h;
+  note.textContent = `Miss is the forecast's middle against the actual (+ means the forecast was too high); the last row averages the size of the misses. Range says whether the actual fell inside the 80% range shown under each forecast, which should happen about 8 times in 10. ${got.length < rows.length ? "Regions marked not posted are waiting on at least one utility's data. " : ""}EIA can still revise these figures. Each forecast is graded for the record three days after the day ends, with the actual it used stored alongside.`;
+}
+
 function start(data) {
   D = data; if (!D.regions[reg]) reg = "TEX";
   const m = D.members, live = 31;
@@ -510,6 +544,7 @@ function start(data) {
   document.querySelectorAll("[data-span]").forEach(b => b.addEventListener("click", () => { span = b.dataset.span; sel = null; draw(); }));
   document.getElementById("m-total").addEventListener("click", () => { meas = "total"; draw(); });
   document.getElementById("m-peak").addEventListener("click", () => { meas = "peak"; draw(); });
+  check();
   document.getElementById("acc-reg").addEventListener("click", () => { accAll = false; acc(); });
   document.getElementById("acc-all").addEventListener("click", () => { accAll = true; acc(); });
   draw();
