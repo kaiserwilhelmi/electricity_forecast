@@ -1,0 +1,501 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Electricity Demand Forecast · Dawson Wilhelmi</title>
+<meta name="description" content="A 31-day forecast of daily electricity demand for the 13 U.S. Lower 48 grid regions, frozen when issued and graded against what happened.">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/fonts/fonts.css">
+<link rel="stylesheet" href="/theme.css">
+<style>
+/* Page on the site theme. Colors, fonts, the header, the skip link and the stars come from /theme.css and /theme.js.
+   Read them only through the theme names, with a fallback after the comma.
+   Layout: intro, then a tile map of the 13 regions beside the selected region's chart, then accuracy for that region,
+   then method. Charts are drawn at their real pixel width so text stays 11 px or more on a phone. */
+* { box-sizing: border-box; min-width: 0; }
+body { margin: 0; background: var(--ink, #080c15); color: var(--paper, #eef2f8); font: 16px/1.6 var(--f-body, "IBM Plex Sans", -apple-system, "Segoe UI", Arial, sans-serif); overflow-x: clip; }
+.wrap { max-width: 1120px; margin: 0 auto; padding-block: 0; padding-left: max(16px, 4vw, env(safe-area-inset-left, 0px)); padding-right: max(16px, 4vw, env(safe-area-inset-right, 0px)); }
+h1, h2, h3 { font-family: var(--f-head, "Space Grotesk", "IBM Plex Sans", -apple-system, "Segoe UI", Arial, sans-serif); font-weight: 600; letter-spacing: -0.015em; margin: 0; text-wrap: balance; }
+.dw-site { margin-bottom: 0; }
+footer { margin-top: 56px; padding: 24px 0 48px; border-top: 1px solid var(--rule, #25324a); color: var(--faint, #7d89a1); font-size: 14px; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+.num { font-family: var(--f-num, "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace); font-variant-numeric: tabular-nums; }
+a { color: var(--steel, #7cc7f2); }
+
+.banner { margin: 16px 0 0; padding: 10px 14px; border: 1px solid var(--watch, #e9b23c); border-radius: 8px; color: var(--paper, #eef2f8); font-size: 15px; background: var(--ink-2, #0e1422); }
+.banner b { color: var(--watch, #e9b23c); font-weight: 600; }
+.intro { padding: 40px 0 4px; max-width: 46em; }
+.intro h1 { font-size: clamp(30px, 4.4vw, 44px); line-height: 1.12; margin-bottom: 14px; }
+.intro p { color: var(--pencil, #aab5c7); font-size: 18px; margin: 0 0 12px; }
+.stamp { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 18px 0 0; font: 13px/1.5 var(--f-num, "IBM Plex Mono", ui-monospace, Menlo, monospace); color: var(--faint, #7d89a1); letter-spacing: .02em; }
+.stamp b { color: var(--paper, #eef2f8); font-weight: 400; }
+
+.board { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 20px; margin-top: 32px; align-items: start; }
+@media (max-width: 880px) { .board { grid-template-columns: 1fr; } }
+.panel { background: var(--ink-2, #0e1422); border: 1px solid var(--rule, #25324a); border-radius: 10px; padding: 16px; }
+.panel h2 { font-size: 18px; }
+.cap { color: var(--faint, #7d89a1); font-size: 13.5px; margin: 4px 0 12px; }
+
+.tiles { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); grid-template-rows: repeat(4, auto); gap: 6px; }
+.tile { appearance: none; border: 1px solid var(--rule, #25324a); border-radius: 6px; background: var(--ink-3, #172135); color: var(--paper, #eef2f8); padding: 7px 6px 6px; text-align: left; cursor: pointer; font: inherit; min-height: 66px; display: flex; flex-direction: column; justify-content: space-between; gap: 4px; position: relative; overflow: hidden; }
+.tile .fill { position: absolute; inset: 0; background: var(--steel, #7cc7f2); opacity: var(--o, 0); pointer-events: none; }
+.tile > span { position: relative; }
+.tile .code { font: 600 13px/1.1 var(--f-head, "Space Grotesk", sans-serif); letter-spacing: .03em; }
+.tile .dev { white-space: nowrap; font: 12px/1.25 var(--f-num, "IBM Plex Mono", ui-monospace, monospace); color: var(--paper, #eef2f8); }
+.tile .dir { display: block; white-space: nowrap; font: 11.5px/1.2 var(--f-body, sans-serif); color: var(--paper, #eef2f8); }
+.tile:hover { border-color: var(--pencil, #aab5c7); }
+.tile[aria-checked="true"] { border-color: var(--steel, #7cc7f2); box-shadow: 0 0 0 2px var(--steel, #7cc7f2); }
+@media (max-width: 420px) { .tiles { gap: 4px; } .tile { padding: 6px 3px 5px; } .tile .dev { font-size: 11px; } .tile .dir { font-size: 11px; } }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 12px; margin-top: 12px; color: var(--pencil, #aab5c7); font-size: 13px; align-items: center; }
+.legend i { display: inline-block; width: 16px; height: 12px; border-radius: 2px; border: 1px solid var(--rule, #25324a); vertical-align: -2px; margin-right: 5px; background: var(--ink-3, #172135); position: relative; overflow: hidden; }
+.legend i::after { content: ""; position: absolute; inset: 0; background: var(--steel, #7cc7f2); opacity: var(--o, 0); }
+.note { color: var(--pencil, #aab5c7); font-size: 13.5px; margin: 10px 0 0; }
+.note b { color: var(--paper, #eef2f8); font-weight: 600; }
+.key { color: var(--faint, #7d89a1); font-size: 13px; margin: 8px 0 0; }
+
+.head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.head h2 { font-size: 22px; }
+.seg { display: inline-flex; border: 1px solid var(--rule, #25324a); border-radius: 6px; overflow: hidden; flex-wrap: wrap; }
+.seg button { appearance: none; border: 0; background: transparent; color: var(--pencil, #aab5c7); font: 14px/1 var(--f-body, sans-serif); padding: 8px 12px; cursor: pointer; }
+.seg button[aria-pressed="true"] { background: var(--steel, #7cc7f2); color: var(--on-steel, #10151a); }
+@media (pointer: coarse) { .seg button { min-height: 44px; } }
+.spanrow { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; margin: 4px 0 10px; color: var(--faint, #7d89a1); font-size: 13px; }
+.spanrow .seg button { padding: 7px 10px; font-size: 13.5px; }
+.figs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 12px 0 8px; }
+@media (max-width: 520px) { .figs { grid-template-columns: 1fr 1fr; } .figs .fig:first-child { grid-column: 1 / -1; } }
+.fig .v { font: 22px/1.2 var(--f-num, "IBM Plex Mono", ui-monospace, monospace); color: var(--paper, #eef2f8); }
+.fig .k { color: var(--pencil, #aab5c7); font-size: 13px; }
+.fig .s { color: var(--faint, #7d89a1); font-size: 12.5px; }
+@media (max-width: 480px) { .fig .v { font-size: 19px; } }
+.readout { min-height: 3.1em; font-size: 13.5px; line-height: 1.5; color: var(--pencil, #aab5c7); border-left: 2px solid var(--steel, #7cc7f2); padding: 2px 0 2px 10px; margin: 2px 0 8px; }
+.readout b { color: var(--paper, #eef2f8); font-weight: 600; }
+.readout .num { color: var(--paper, #eef2f8); }
+#chart { touch-action: pan-y; outline: none; }
+#chart:focus-visible { outline: 2px solid var(--steel, #7cc7f2); outline-offset: 4px; border-radius: 4px; }
+#chart svg { display: block; }
+.keys { display: flex; flex-wrap: wrap; gap: 6px 16px; color: var(--pencil, #aab5c7); font-size: 13px; padding: 8px 0 0; }
+.keys svg { vertical-align: -2px; margin-right: 6px; }
+details.nums { margin-top: 12px; }
+details.nums summary { cursor: pointer; color: var(--steel, #7cc7f2); font-size: 14px; }
+.tail { color: var(--pencil, #aab5c7); font-size: 13.5px; margin: 8px 0 0; }
+#hstat p { margin: 6px 0 0; color: var(--pencil, #aab5c7); font-size: 13.5px; }
+
+section { margin-top: 52px; }
+section > h2 { font-size: clamp(22px, 2.8vw, 28px); margin-bottom: 10px; }
+section > p, section li { color: var(--pencil, #aab5c7); max-width: 46em; }
+section > p { margin: 0 0 12px; }
+.tscroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+table { border-collapse: collapse; width: 100%; margin-top: 12px; font-size: 15px; }
+th, td { text-align: right; padding: 8px 0 8px 14px; border-bottom: 1px solid var(--rule, #25324a); color: var(--pencil, #aab5c7); }
+th:first-child, td:first-child { text-align: left; padding-left: 0; }
+th { color: var(--faint, #7d89a1); font-weight: 500; font-size: 13.5px; vertical-align: bottom; }
+td b { color: var(--paper, #eef2f8); font-weight: 600; }
+td.mine { color: var(--paper, #eef2f8); }
+.nums table { font-size: 13.5px; min-width: 460px; }
+.acc-cards { display: none; }
+@media (max-width: 600px) { .acc-table { display: none; } .acc-cards { display: grid; gap: 10px; margin-top: 12px; } }
+.card { background: var(--ink-2, #0e1422); border: 1px solid var(--rule, #25324a); border-radius: 10px; padding: 12px 14px; }
+.card h3 { font-size: 16px; margin-bottom: 6px; }
+.card dl { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; margin: 0; font-size: 14.5px; }
+.card dt { color: var(--pencil, #aab5c7); }
+.card dd { margin: 0; text-align: right; color: var(--pencil, #aab5c7); }
+.card dd b { color: var(--paper, #eef2f8); }
+.card p { margin: 8px 0 0; color: var(--faint, #7d89a1); font-size: 13px; }
+.verdict { margin: 14px 0 0; padding: 0; list-style: none; }
+.verdict li { margin: 0 0 6px; }
+.small { font-size: 13.5px; color: var(--faint, #7d89a1); }
+ul.plain { padding-left: 1.2em; margin: 0; }
+ul.plain li { margin-bottom: 8px; }
+</style>
+</head>
+<body>
+<a class="dw-skip" href="#main">Skip to content</a>
+<div class="wrap">
+  <header class="dw-site">
+    <a class="dw-me" href="/">Dawson Wilhelmi</a>
+    <nav aria-label="Site"><a href="/" class="on">Projects</a><a href="/about/">About</a></nav>
+  </header>
+  <div class="banner" id="banner" hidden><b>Sample.</b> This page shows a forecast from the backtest, issued Nov 25 2026. It is not a live forecast yet.</div>
+
+  <main id="main" tabindex="-1">
+    <div class="intro">
+      <h1>Electricity demand, the next 31 days</h1>
+      <p>I forecast how much electricity each of the 13 U.S. grid regions will use every day for the next month, with a range for each day. A new forecast goes out once a day. Each one is frozen when it is issued and graded against what actually happened.</p>
+      <p id="howmade">The forecast uses only weather and the calendar. It runs four demand models on NOAA's ensemble of weather forecasts and on past years' weather, then averages them.</p>
+      <div class="stamp" id="stamp"></div>
+    </div>
+
+    <div class="board">
+      <div class="panel">
+        <h2>Next 7 days against normal</h2>
+        <p class="cap">Forecast use for days 1 to 7, as a share above or below the usual level for these dates. Pick a region to see its month.</p>
+        <div class="tiles" id="tiles" role="radiogroup" aria-label="Regions"></div>
+        <div class="legend" aria-hidden="true"><span><i style="--o:.08"></i>within 2%</span><span><i style="--o:.18"></i>2 to 5%</span><span><i style="--o:.30"></i>5 to 10%</span><span><i style="--o:.42"></i>over 10%</span><span>▲ above, ▼ below</span></div>
+        <p class="note" id="mapnote" hidden></p>
+        <p class="key" id="rkey"></p>
+      </div>
+
+      <div class="panel">
+        <div class="head">
+          <h2 id="rname">Region</h2>
+          <div class="seg" role="group" aria-label="Measure">
+            <button type="button" id="m-total" aria-pressed="true">Daily total</button>
+            <button type="button" id="m-peak" aria-pressed="false">Daily peak</button>
+          </div>
+        </div>
+        <div class="figs" id="figs"></div>
+        <div class="spanrow">
+          <span>Forecast</span>
+          <div class="seg" role="group" aria-label="Forecast view"><button type="button" data-span="1m" aria-pressed="true">Next 31 days</button></div>
+          <span>Track record</span>
+          <div class="seg" role="group" aria-label="Track record span"><button type="button" data-span="1" aria-pressed="false">1Y</button><button type="button" data-span="3" aria-pressed="false">3Y</button><button type="button" data-span="5" aria-pressed="false">5Y</button><button type="button" data-span="10" aria-pressed="false">10Y</button><button type="button" data-span="max" aria-pressed="false">All</button></div>
+        </div>
+        <div class="readout" id="readout" aria-live="polite"></div>
+        <div id="chart" tabindex="0" aria-label="Chart. Use the left and right arrow keys to move between days."></div>
+        <div class="keys" id="keys"></div>
+        <p class="tail" id="tail" hidden></p>
+        <div id="hstat" hidden></div>
+        <details class="nums" id="numsbox"><summary>Show the numbers</summary><div class="tscroll"><table id="numtable"></table></div></details>
+      </div>
+    </div>
+
+    <section>
+      <h2>How it has done</h2>
+      <p>These numbers come from a backtest on weekly forecasts issued from January 2024 to November 2026, made exactly as the live forecast is made, with only data available at the time. The settings were chosen on 2020 to 2023 and then frozen before scoring this period.</p>
+      <div class="seg" role="group" aria-label="Accuracy for"><button type="button" id="acc-reg" aria-pressed="true">Texas</button><button type="button" id="acc-all" aria-pressed="false">All 13 regions</button></div>
+      <p class="small" id="acccap" style="margin-top:10px"></p>
+      <div class="tscroll acc-table"><table id="acc"></table></div>
+      <div class="acc-cards" id="acccards"></div>
+      <ul class="verdict small" id="verdict"></ul>
+      <p class="small" id="rangecheck"></p>
+      <p class="small">Average miss (MAPE) is the gap between the middle of the forecast and the actual, as a share of the actual, averaged over days. Past years' weather runs the same models on the actual weather of up to ten past years for the same dates. Normal for the date averages the same weekday over the last five years, scaled to the level of the last four weeks. The grid operators' day-ahead forecast exists for day 1 only. Better, tie and worse come from a Diebold-Mariano test on pinball loss across all 19 forecast quantiles, adjusted for the number of tests (Holm).</p>
+      <p id="poolpara"></p>
+      <p id="livepara" hidden></p>
+    </section>
+
+    <section>
+      <h2>Method and sources</h2>
+      <ul class="plain">
+        <li><b>Demand.</b> Hourly demand by balancing authority from the U.S. Energy Information Administration, Form EIA-930, summed into the 13 regions. I rebuild the regions from the balancing authorities because EIA fills gaps in its regional totals with the operators' own forecasts. Days where a utility's data is missing or filled in are left out.</li>
+        <li><b>Weather.</b> Forecasts from NOAA's Global Ensemble Forecast System (GEFS v12). Actual weather from Copernicus ERA5. Each region's weather is the average of its largest metro areas, weighted by 2024 population from the U.S. Census Bureau. NOAA's temperatures and dew points are corrected for bias by region, month, lead time and hour of day.</li>
+        <li><b>Models.</b> A temperature regression in the style of the GEFCom2012 benchmark (Hong, Pinson and Fan, 2014), the same with recent temperatures added (Wang, Liu and Hong, 2016), a smooth additive model, and gradient-boosted trees (LightGBM). Each is refit every month on the last three years and the four are averaged equally.</li>
+        <li><b>Ranges.</b> Each weather scenario gets real past model errors added to it, so the range covers both weather and model error. The width is adjusted each day so the 80% range held 80% of actual values over the past year, with a separate adjustment for holidays and the day after, which the models fit less well.</li>
+        <li><b>Units.</b> A day runs midnight to midnight in the region's local standard time, so every day has 24 hours. Daily totals are in gigawatt-hours (GWh); 1 TWh is 1,000 GWh. The daily peak is the highest hour of the day, in gigawatts (GW).</li>
+      </ul>
+    </section>
+  </main>
+
+  <footer>
+    <span>© 2026 Dawson Wilhelmi</span>
+    <span>Data: U.S. EIA, NOAA, Copernicus ERA5, U.S. Census Bureau</span>
+  </footer>
+</div>
+<script>
+(function () {
+"use strict";
+const POS = { NW:[0,0], MIDW:[3,0], NY:[4,0], NE:[5,0], CAL:[0,1], SW:[1,1], CENT:[2,1], TEN:[3,1], MIDA:[4,1], TEX:[2,2], SE:[3,2], CAR:[4,2], FLA:[4,3] };
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const C = () => ({ steel: css("--steel") || "#7cc7f2", paper: css("--paper") || "#eef2f8", pencil: css("--pencil") || "#aab5c7", faint: css("--faint") || "#7d89a1", rule: css("--rule-soft") || "#1a2438", rule2: css("--rule") || "#25324a", watch: css("--watch") || "#e9b23c", ink2: css("--ink-2") || "#0e1422" });
+const dt = s => new Date(s + "T12:00:00Z");
+const fmtD = s => dt(s).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+const fmtW = s => dt(s).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
+const fmtY = s => dt(s).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
+let D, reg = (/^#[A-Z]{2,4}$/.test(location.hash) ? location.hash.slice(1) : "TEX"), meas = "total", span = "1m", accAll = false, sel = null; const HC = {};
+const unit = () => meas === "total" ? "GWh" : "GW";
+const f0 = v => v == null ? "–" : v >= 100 ? Math.round(v).toLocaleString("en-US") : v.toFixed(1);
+const r2 = v => { const p = Math.pow(10, Math.floor(Math.log10(Math.abs(v))) - 1); return Math.round(v / p) * p; };  // two significant figures
+const hol = d => (D.holidays || {})[d];
+
+// ---------- map
+function normalOf(x) { return x.normal != null ? x.normal : x.normal_raw; }
+function dev7(r) {
+  let a = 0, b = 0, raw = false;
+  for (const d of r.days.slice(0, 7)) { const x = d.total, n = normalOf(x); if (n == null) return null; if (x.normal == null) raw = true; a += x.q50; b += n; }
+  return { v: 100 * (a / b - 1), raw };
+}
+const CLS = v => { const a = Math.abs(v); return a < 2 ? .08 : a < 5 ? .18 : a < 10 ? .30 : .42; };
+function tiles() {
+  const box = document.getElementById("tiles"); box.innerHTML = "";
+  let anyRaw = false;
+  for (const code of Object.keys(POS)) {
+    const r = D.regions[code]; if (!r) continue;
+    const dv = dev7(r);
+    const b = document.createElement("button"); b.type = "button"; b.className = "tile"; b.setAttribute("role", "radio");
+    b.style.gridColumn = POS[code][0] + 1; b.style.gridRow = POS[code][1] + 1;
+    b.setAttribute("aria-checked", code === reg ? "true" : "false"); b.tabIndex = code === reg ? 0 : -1;
+    let txt = "no normal", word = "";
+    if (dv) { if (dv.raw) anyRaw = true; const up = dv.v >= 0; txt = `${Math.abs(dv.v).toFixed(1)}%${dv.raw ? "*" : ""}`; word = up ? "▲ above" : "▼ below"; }
+    b.innerHTML = `<span class="fill" style="--o:${dv ? CLS(dv.v) : 0}"></span><span class="code">${code}</span><span><span class="dev">${txt}</span><span class="dir">${word}</span></span>`;
+    b.title = r.name; b.setAttribute("aria-label", `${r.name}: next 7 days ${dv ? Math.abs(dv.v).toFixed(1) + "% " + word.slice(2) + " normal" : "no normal available"}`);
+    b.addEventListener("click", () => { reg = code; sel = null; draw(); });
+    b.addEventListener("keydown", e => { const ks = Object.keys(POS); let i = ks.indexOf(code); if (e.key === "ArrowRight" || e.key === "ArrowDown") i = (i + 1) % ks.length; else if (e.key === "ArrowLeft" || e.key === "ArrowUp") i = (i + ks.length - 1) % ks.length; else return; e.preventDefault(); reg = ks[i]; sel = null; draw(); document.querySelector(".tile[aria-checked=true]").focus(); });
+    box.appendChild(b);
+  }
+  const notes = [];
+  const hs = D.regions.TEX.days.slice(0, 7).map(d => hol(d.d)).filter(Boolean);
+  if (hs.length) notes.push(`<b>This week includes ${hs.join(" and ")}.</b> The normal for that day mixes past years where the same date was and was not a holiday, so it only partly allows for it.`);
+  if (anyRaw) notes.push(`<b>*</b> Florida has too many days with missing utility data in the last four weeks to scale its normal to recent levels, so its tile compares with the plain five-year average.`);
+  const mn = document.getElementById("mapnote"); mn.innerHTML = notes.join(" "); mn.hidden = !notes.length;
+  document.getElementById("rkey").textContent = Object.keys(POS).map(c => `${c} ${D.regions[c].name}`).join(" · ");
+}
+
+// ---------- headline figures
+function figs(r) {
+  const x = r.days[0][meas], wk = r.days.slice(0, 7), mo = r.days, pk = meas === "peak";
+  const sum = a => a.reduce((s, d) => s + d[meas].q50, 0);
+  let cells;
+  const d1 = [`${f0(x.q50)} ${unit()}`, `Day 1, ${fmtW(r.days[0].d)}${hol(r.days[0].d) ? " (" + hol(r.days[0].d) + ")" : ""}`, `8 in 10 chance between ${f0(x.q10)} and ${f0(x.q90)} ${unit()}`];
+  if (pk) {
+    const a = Math.max(...wk.map(d => d.peak.q50)), b = Math.max(...mo.map(d => d.peak.q50));
+    cells = [d1, [`${f0(a)} GW`, "Highest middle forecast, days 1 to 7", ""], [`${f0(b)} GW`, "Highest middle forecast, all 31 days", ""]];
+  } else {
+    const a = sum(wk), b = sum(mo), dv = dev7(r);
+    cells = [d1, [`about ${(r2(a) / 1000).toLocaleString("en-US")} TWh`, "Days 1 to 7, sum of the daily middles", dv ? `${Math.abs(dv.v).toFixed(1)}% ${dv.v >= 0 ? "above" : "below"} normal` : ""], [`about ${(r2(b) / 1000).toLocaleString("en-US")} TWh`, "All 31 days, sum of the daily middles", ""]];
+  }
+  document.getElementById("figs").innerHTML = cells.map(c => `<div class="fig"><div class="v">${c[0]}</div><div class="k">${c[1]}</div>${c[2] ? `<div class="s">${c[2]}</div>` : ""}</div>`).join("");
+}
+
+// ---------- shared chart frame: real pixel width, phone aspect
+function frame(el) {
+  const W = Math.max(280, Math.round(el.clientWidth || 600)), narrow = W < 480;
+  return { W, H: narrow ? Math.round(W * 0.78) : Math.round(Math.min(340, W * 0.5)), L: 44, R: 8, T: 10, B: 26, narrow, fs: 11.5 };
+}
+function yaxis(s, f, lo, hi, c, Y) {
+  const step = [1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000].find(q => (hi - lo) / q <= (f.narrow ? 5 : 6)) || 2000;
+  for (let v = Math.ceil(lo / step) * step; v <= hi; v += step) s.push(`<line x1="${f.L}" x2="${f.W - f.R}" y1="${Y(v)}" y2="${Y(v)}" stroke="${c.rule}"/><text x="${f.L - 6}" y="${Y(v) + 4}" text-anchor="end" font-size="${f.fs}" fill="${c.faint}" font-family="IBM Plex Mono, monospace">${v.toLocaleString("en-US")}</text>`);
+  s.push(`<text x="2" y="${f.T + 2}" font-size="${f.fs}" fill="${c.faint}" dominant-baseline="hanging">${unit()}</text>`);
+}
+function scrub(el, n, X, f, onPick) {
+  const svg = el.querySelector("svg");
+  const pick = ev => { const bb = svg.getBoundingClientRect(), x = (ev.clientX - bb.left) / bb.width * f.W; const i = Math.max(0, Math.min(n - 1, Math.floor((x - f.L) / ((f.W - f.L - f.R) / n)))); onPick(i); };
+  svg.addEventListener("pointerdown", pick); svg.addEventListener("pointermove", ev => { if (ev.pointerType === "mouse" || ev.buttons) pick(ev); });
+  el.onkeydown = e => { if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return; e.preventDefault(); onPick(Math.max(0, Math.min(n - 1, (sel == null ? n - 1 : sel) + (e.key === "ArrowRight" ? 1 : -1)))); };
+}
+function mark(el, x) { const hl = el.querySelector("#hl"); if (hl) { hl.setAttribute("x1", x); hl.setAttribute("x2", x); hl.setAttribute("visibility", "visible"); } }
+
+// ---------- next 31 days, with the last 28 days and the earlier forecasts made for them
+// y axis spans at least 60% of the typical level, so a tight axis does not make ordinary ranges look huge
+function yspan(vals) {
+  let lo = Math.min(...vals), hi = Math.max(...vals); const pad = (hi - lo) * 0.06; lo -= pad; hi += pad;
+  const v = [...vals].sort((a, b) => a - b), med = v[v.length >> 1], need = 0.6 * med;
+  if (hi - lo < need) { const mid = (lo + hi) / 2; lo = Math.max(0, mid - need / 2); hi = lo + need; }
+  return [lo, hi];
+}
+function chart(r) {
+  const c = C(), el = document.getElementById("chart"), f = frame(el);
+  const hist = r.hist.map(h => ({ d: h.d, actual: h[meas], past: h.fc ? { issued: h.fc.issued, lead: h.fc.lead, backtest: !!h.fc.backtest, ...h.fc[meas] } : null }));
+  const fc = r.days.map(d => ({ d: d.d, lead: d.lead, ...d[meas] }));
+  const all = [...hist, ...fc], n = all.length, off = hist.length;
+  const vals = []; for (const p of all) { for (const k of ["q10", "q90", "actual", "normal"]) if (p[k] != null) vals.push(p[k]); if (p.past) vals.push(p.past.q10, p.past.q90); }
+  let [lo, hi] = yspan(vals);
+  const X = i => f.L + (f.W - f.L - f.R) * (i + 0.5) / n, Y = v => f.T + (f.H - f.T - f.B) * (1 - (v - lo) / (hi - lo));
+  const s = [`<svg width="${f.W}" height="${f.H}" viewBox="0 0 ${f.W} ${f.H}" role="img" aria-label="${r.name} ${meas === "total" ? "daily total" : "daily peak"}: last 28 days with the forecasts made for them, then the 31-day forecast. The numbers are in the table below the chart."><defs><clipPath id="plot"><rect x="${f.L}" y="${f.T}" width="${f.W - f.L - f.R}" height="${f.H - f.T - f.B}"/></clipPath></defs>`];
+  yaxis(s, f, lo, hi, c, Y);
+  const xi = X(off - 0.5);
+  s.push(`<line x1="${xi}" x2="${xi}" y1="${f.T}" y2="${f.H - f.B}" stroke="${c.rule2}"/><text x="${xi + 4}" y="${f.T + 2}" font-size="${f.fs}" fill="${c.faint}" dominant-baseline="hanging">issued</text>`);
+  // earlier forecasts, in runs of consecutive days
+  const runs = []; let cur = [];
+  hist.forEach((h, i) => { if (h.past) cur.push([i, h.past]); else if (cur.length) { runs.push(cur); cur = []; } }); if (cur.length) runs.push(cur);
+  for (const run of runs) {
+    const up = run.map(([i, p]) => `${X(i).toFixed(1)},${Y(p.q90).toFixed(1)}`), dn = run.map(([i, p]) => `${X(i).toFixed(1)},${Y(p.q10).toFixed(1)}`).reverse();
+    s.push(`<path d="M${up.join("L")}L${dn.join("L")}Z" fill="${c.pencil}" fill-opacity=".16"/><path d="M${run.map(([i, p]) => `${X(i).toFixed(1)},${Y(p.q50).toFixed(1)}`).join("L")}" fill="none" stroke="${c.pencil}" stroke-width="1.5"/>`);
+  }
+  // forecast bands from day 1; only the middle line joins the last actual
+  const pts = k => fc.map((p, i) => `${X(i + off).toFixed(1)},${Y(p[k]).toFixed(1)}`);
+  const band = (a, b) => `M${pts(a).join("L")}L${pts(b).reverse().join("L")}Z`;
+  s.push(`<g clip-path="url(#plot)"><path d="${band("q05", "q95")}" fill="${c.steel}" fill-opacity=".14"/><path d="${band("q05", "q95")}" fill="none" stroke="${c.steel}" stroke-opacity=".45" stroke-width="1"/></g><path d="${band("q10", "q90")}" fill="${c.steel}" fill-opacity=".30"/>`);
+  const last = hist[off - 1].actual;
+  s.push(`<path d="M${last != null ? `${X(off - 1).toFixed(1)},${Y(last).toFixed(1)}L` : ""}${pts("q50").join("L")}" fill="none" stroke="${c.steel}" stroke-width="2"/>`);
+  const nm = fc.map((p, i) => normalOf(p) == null ? null : `${X(i + off).toFixed(1)},${Y(normalOf(p)).toFixed(1)}`).filter(Boolean);
+  if (nm.length) s.push(`<path d="M${nm.join("L")}" fill="none" stroke="${c.pencil}" stroke-width="1.5" stroke-dasharray="4 4"/>`);
+  // actuals: filled dot, ringed when outside the 80% range of the forecast made for that day; gap marks on the axis
+  all.forEach((p, i) => {
+    const ref = i < off ? p.past : p;
+    if (p.actual != null) { const out = ref && (p.actual < ref.q10 || p.actual > ref.q90); s.push(`<circle cx="${X(i)}" cy="${Y(p.actual)}" r="3.2" fill="${c.paper}"/>${out ? `<circle cx="${X(i)}" cy="${Y(p.actual)}" r="6" fill="none" stroke="${c.paper}" stroke-width="1.2"/>` : ""}`); }
+    else if (i < off) s.push(`<text x="${X(i)}" y="${f.H - f.B - 3}" text-anchor="middle" font-size="${f.fs}" fill="${c.faint}">×</text>`);
+  });
+  // Mondays (every other one on a phone) and holiday ticks
+  let mi = 0;
+  all.forEach((p, i) => { if (dt(p.d).getUTCDay() === 1) { if (!f.narrow || mi % 2 === 0) s.push(`<text x="${X(i)}" y="${f.H - 8}" text-anchor="middle" font-size="${f.fs}" fill="${c.faint}">${fmtD(p.d)}</text>`); mi++; }
+    if (hol(p.d)) s.push(`<line x1="${X(i)}" x2="${X(i)}" y1="${f.H - f.B - 6}" y2="${f.H - f.B}" stroke="${c.watch}" stroke-width="2"/>${f.narrow ? "" : `<text x="${X(i)}" y="${f.H - f.B - 9}" text-anchor="middle" font-size="${f.fs - 1}" fill="${c.faint}">${hol(p.d)}</text>`}`); });
+  s.push(`<line id="hl" x1="0" x2="0" y1="${f.T}" y2="${f.H - f.B}" stroke="${c.paper}" stroke-opacity=".55" visibility="hidden"/><rect x="${f.L}" y="${f.T}" width="${f.W - f.L - f.R}" height="${f.H - f.T - f.B}" fill="transparent"/></svg>`);
+  el.innerHTML = s.join("");
+  const ro = document.getElementById("readout");
+  const read = i => {
+    sel = i; const p = all[i], h = hol(p.d);
+    let t = `<b>${fmtW(p.d)}${i >= off ? ", day " + p.lead : ""}${h ? ", " + h : ""}</b><br>`;
+    if (i < off) {
+      t += p.past ? `Forecast made ${p.past.lead} day${p.past.lead > 1 ? "s" : ""} before (issued ${fmtD(p.past.issued)}): <span class="num">${f0(p.past.q50)}</span>, 80% range <span class="num">${f0(p.past.q10)} to ${f0(p.past.q90)}</span>. ` : "";
+      t += p.actual != null ? `Actual <span class="num">${f0(p.actual)}</span> ${unit()}${p.past && (p.actual < p.past.q10 || p.actual > p.past.q90) ? ", outside the range" : ""}.` : `Actual left out: a utility's data was missing.`;
+    } else {
+      t += `Forecast <span class="num">${f0(p.q50)}</span> ${unit()}, 80% range <span class="num">${f0(p.q10)} to ${f0(p.q90)}</span>`;
+      if (normalOf(p) != null) t += `, normal <span class="num">${f0(normalOf(p))}</span>`;
+      t += p.actual != null ? `. Actual <span class="num">${f0(p.actual)}</span>${p.actual < p.q10 || p.actual > p.q90 ? ", outside the range" : ""}.` : ".";
+    }
+    ro.innerHTML = t; mark(el, X(i));
+  };
+  scrub(el, n, X, f, read);
+  read(sel != null && sel < n ? sel : off);
+  // keys
+  const sw = (svg, label) => `<span>${svg}${label}</span>`;
+  document.getElementById("keys").innerHTML = [
+    sw(`<svg width="22" height="12"><rect width="22" height="12" fill="${c.steel}" fill-opacity=".14" stroke="${c.steel}" stroke-opacity=".45"/><rect y="3" width="22" height="6" fill="${c.steel}" fill-opacity=".45"/></svg>`, "80% and 90% range"),
+    sw(`<svg width="22" height="12"><line x1="0" x2="22" y1="6" y2="6" stroke="${c.steel}" stroke-width="2"/></svg>`, "Forecast"),
+    sw(`<svg width="22" height="12"><rect width="22" height="12" fill="${c.pencil}" fill-opacity=".16"/><line x1="0" x2="22" y1="6" y2="6" stroke="${c.pencil}" stroke-width="1.5"/></svg>`, (hist.some(h => h.past && !h.past.backtest) ? "Earlier forecasts: the latest daily run that covered each day" : "Forecasts made 1 to 7 days before (weekly backtest runs)")),
+    sw(`<svg width="22" height="12"><line x1="0" x2="22" y1="6" y2="6" stroke="${c.pencil}" stroke-width="1.5" stroke-dasharray="4 4"/></svg>`, "Normal for the date"),
+    sw(`<svg width="14" height="12"><circle cx="6" cy="6" r="3.2" fill="${c.paper}"/></svg>`, "Actual (ringed when outside the 80% range)"),
+  ].join("");
+  // tail sentence, from the data
+  const wide = fc.filter(p => p.q95 / p.q50 > 1.3);
+  const tl = document.getElementById("tail");
+  if (wide.length) { tl.hidden = false; tl.textContent = `The range is lopsided upward around ${fmtD(wide[0].d)}${wide.length > 1 ? " to " + fmtD(wide[wide.length - 1].d) : ""}: a few of the weather scenarios for those dates are much colder than usual, which would push use well above the middle forecast.${wide.some(p => p.q95 > hi) ? " The 90% range is cut off at the top of the chart there." : ""}`; } else tl.hidden = true;
+  // numbers table
+  document.getElementById("numtable").innerHTML = `<thead><tr><th>Date</th><th>Middle</th><th>80% range</th><th>Normal</th><th>Actual</th></tr></thead><tbody>` +
+    all.map((p, i) => i < off ? `<tr><td>${fmtW(p.d)}</td><td class="num">${p.past ? f0(p.past.q50) : "–"}</td><td class="num">${p.past ? f0(p.past.q10) + " to " + f0(p.past.q90) : "–"}</td><td class="num">–</td><td class="num">${p.actual == null ? "left out" : f0(p.actual)}</td></tr>`
+      : `<tr><td>${fmtW(p.d)} (day ${p.lead})</td><td class="num">${f0(p.q50)}</td><td class="num">${f0(p.q10)} to ${f0(p.q90)}</td><td class="num">${f0(normalOf(p))}</td><td class="num">${p.actual == null ? "–" : f0(p.actual)}</td></tr>`).join("") + `</tbody>`;
+  document.querySelector("#numsbox summary").textContent = `Show the numbers (${unit()}; rows before day 1 show the forecast made 1 to 7 days before)`;
+}
+
+// ---------- track record: actuals since July 2015 and the backtest's forecasts made 1 to 7 days ahead
+const addDays = (s, k) => { const d = dt(s); d.setUTCDate(d.getUTCDate() + k); return d.toISOString().slice(0, 10); };
+const HOLD0 = "2024-01-01";
+function history(code) {
+  const el = document.getElementById("chart");
+  if (!HC[code]) {
+    el.innerHTML = `<p class="cap">Loading the track record…</p>`;
+    const got = window.EF_HIST && window.EF_HIST[code];
+    (got ? Promise.resolve(got) : fetch(`hist_${code}.json`).then(r => r.json()))
+      .then(h => { HC[code] = h; if (code === reg && span !== "1m") history(code); })
+      .catch(() => { el.innerHTML = `<p class="cap">The track record did not load. Pick the span again to retry.</p>`; });
+    return;
+  }
+  const h = HC[code], c = C(), f = frame(el);
+  const fs = h[`f_${meas}_start`], fv = h[`f_${meas}`], av = h[meas];
+  const endDay = D.regions[code].hist[D.regions[code].hist.length - 1].d;
+  const years = span === "max" ? 99 : +span;
+  const first = span === "max" ? h.start : addDays(endDay, -Math.round(365.25 * years) + 1);
+  const i0 = Math.max(0, Math.round((Date.parse(first) - Date.parse(h.start)) / 864e5)), fOff = Math.round((Date.parse(fs) - Date.parse(h.start)) / 864e5);
+  const days = [];
+  for (let i = i0; i < av.length; i++) { const q = fv[i - fOff]; days.push({ d: addDays(h.start, i), a: av[i], f: i - fOff >= 0 && q ? q : null }); }
+  const bin = years <= 1 ? 1 : 7, pts = [];
+  for (let k = 0; k < days.length; k += bin) {
+    const g = days.slice(k, k + bin), A = g.filter(x => x.a != null), F = g.filter(x => x.f);
+    const mean = (arr, fn) => arr.length ? arr.reduce((s, x) => s + fn(x), 0) / arr.length : null;
+    const okA = bin === 1 ? A.length === 1 : A.length >= 5, okF = bin === 1 ? F.length === 1 : F.length >= 5;   // skip weeks with fewer than 5 days
+    pts.push({ d: g[0].d, a: okA ? mean(A, x => x.a) : null, q10: okF ? mean(F, x => x.f[0]) : null, q50: okF ? mean(F, x => x.f[1]) : null, q90: okF ? mean(F, x => x.f[2]) : null });
+  }
+  const n = pts.length, vals = []; pts.forEach(p => { for (const k of ["a", "q10", "q90"]) if (p[k] != null) vals.push(p[k]); });
+  let [lo, hi] = yspan(vals);
+  const X = i => f.L + (f.W - f.L - f.R) * (i + 0.5) / n, Y = v => f.T + (f.H - f.T - f.B) * (1 - (v - lo) / (hi - lo));
+  const line = (k, from, to) => { let d = "", up = false; pts.forEach((p, i) => { if (p[k] == null || p.d < from || p.d >= to) { up = false; return; } d += (up ? "L" : "M") + X(i).toFixed(1) + "," + Y(p[k]).toFixed(1); up = true; }); return d; };
+  const s = [`<svg width="${f.W}" height="${f.H}" viewBox="0 0 ${f.W} ${f.H}" role="img" aria-label="${D.regions[code].name} ${meas === "total" ? "daily total" : "daily peak"}: actuals and the forecasts made 1 to 7 days before">`];
+  yaxis(s, f, lo, hi, c, Y);
+  const bandRuns = (from, to, op) => { let run = []; const flush = () => { if (run.length > 1) s.push(`<path d="M${run.map(i => `${X(i).toFixed(1)},${Y(pts[i].q90).toFixed(1)}`).join("L")}L${run.map(i => `${X(i).toFixed(1)},${Y(pts[i].q10).toFixed(1)}`).reverse().join("L")}Z" fill="${c.steel}" fill-opacity="${op}"/>`); run = []; };
+    pts.forEach((p, i) => { if (p.q50 != null && p.d >= from && p.d < to) run.push(i); else flush(); }); flush(); };
+  bandRuns("0000", HOLD0, .14); bandRuns(HOLD0, "9999", .28);
+  s.push(`<path d="${line("a", "0000", "9999")}" fill="none" stroke="${c.paper}" stroke-width="1.2" stroke-opacity=".85"/>`);
+  s.push(`<path d="${line("q50", "0000", HOLD0)}" fill="none" stroke="${c.steel}" stroke-width="1.4" stroke-opacity=".5"/><path d="${line("q50", HOLD0, "9999")}" fill="none" stroke="${c.steel}" stroke-width="1.4"/>`);
+  const vline = (i, label) => s.push(`<line x1="${X(i)}" x2="${X(i)}" y1="${f.T}" y2="${f.H - f.B}" stroke="${c.rule2}"/><text x="${X(i) + 4}" y="${f.T + 2}" font-size="${f.fs}" fill="${c.faint}" dominant-baseline="hanging">${label}</text>`);
+  const fi = pts.findIndex(p => p.q50 != null), hi0 = pts.findIndex(p => p.d >= HOLD0);
+  if (fi > 0 && (hi0 < 0 || X(hi0) - X(fi) > 90)) vline(fi, "forecasts start");
+  if (hi0 > 0) vline(hi0, f.narrow ? "test" : "held-out test");
+  const yrs = (Date.parse(pts[n - 1].d) - Date.parse(pts[0].d)) / 3.156e10, every = yrs > 7 || (f.narrow && yrs > 3.5) ? 2 : 1;
+  pts.forEach((p, i) => { if (!i) return; const q = pts[i - 1], y = +p.d.slice(0, 4), m = +p.d.slice(5, 7);
+    if (years <= 1) { if (m !== +q.d.slice(5, 7) && m % (f.narrow ? 3 : 2) === 1) s.push(`<text x="${X(i)}" y="${f.H - 8}" text-anchor="middle" font-size="${f.fs}" fill="${c.faint}">${dt(p.d).toLocaleDateString("en-US", { month: "short", year: "2-digit", timeZone: "UTC" })}</text>`); }
+    else if (y !== +q.d.slice(0, 4) && y % every === 0) s.push(`<text x="${X(i)}" y="${f.H - 8}" text-anchor="middle" font-size="${f.fs}" fill="${c.faint}">${y}</text>`); });
+  s.push(`<line id="hl" x1="0" x2="0" y1="${f.T}" y2="${f.H - f.B}" stroke="${c.paper}" stroke-opacity=".55" visibility="hidden"/><rect x="${f.L}" y="${f.T}" width="${f.W - f.L - f.R}" height="${f.H - f.T - f.B}" fill="transparent"/></svg>`);
+  el.innerHTML = s.join("");
+  // stat lines, tuning and held-out kept apart
+  const stat = (from, to, label) => { const b = days.filter(x => x.f && x.a != null && x.d >= from && x.d < to); if (!b.length) return "";
+    const mape = 100 * b.reduce((t, x) => t + Math.abs(x.f[1] / x.a - 1), 0) / b.length, cov = 100 * b.filter(x => x.f[0] <= x.a && x.a <= x.f[2]).length / b.length;
+    return `<p><b>${label}</b>, ${fmtY(b[0].d)} to ${fmtY(b[b.length - 1].d)}: average miss ${mape.toFixed(1)}%, actual inside the 80% range on ${cov.toFixed(0)}% of ${b.length.toLocaleString("en-US")} days.</p>`; };
+  const hs = document.getElementById("hstat");
+  hs.innerHTML = `<p>Forecasts made 1 to 7 days before each day.</p>` + stat(HOLD0, "9999", "Held-out test") + stat("0000", HOLD0, "Tuning years (settings chosen here, so expect these to look a little better)") +
+    (fi > 0 ? `<p>Before October 2020 there are actuals only: NOAA's archive of 35-day weather forecasts starts in September 2020.</p>` : "") + (bin > 1 ? `<p>Points are weekly averages of daily values; the band is the typical daily 80% range (weekly average). Weeks with fewer than 5 days of data are skipped.</p>` : "");
+  const ro = document.getElementById("readout");
+  const read = i => { sel = i; const p = pts[i];
+    ro.innerHTML = `<b>${bin > 1 ? "Week of " : ""}${fmtY(p.d)}</b><br>Actual <span class="num">${p.a == null ? "left out" : f0(p.a)}</span>${p.a == null ? "" : " " + unit()}. ` + (p.q50 == null ? "No forecast for this point." : `Forecast <span class="num">${f0(p.q50)}</span>, 80% range <span class="num">${f0(p.q10)} to ${f0(p.q90)}</span>.`);
+    mark(el, X(i)); };
+  scrub(el, n, X, f, read); read(sel != null && sel < n ? sel : n - 1);
+  const sw = (svg, label) => `<span>${svg}${label}</span>`;
+  document.getElementById("keys").innerHTML = [
+    sw(`<svg width="22" height="12"><line x1="0" x2="22" y1="6" y2="6" stroke="${c.paper}" stroke-width="1.5"/></svg>`, "Actual"),
+    sw(`<svg width="22" height="12"><rect width="22" height="12" fill="${c.steel}" fill-opacity=".28"/><line x1="0" x2="22" y1="6" y2="6" stroke="${c.steel}" stroke-width="1.5"/></svg>`, "Forecast made 1 to 7 days before, with its 80% range (lighter in the tuning years)"),
+  ].join("");
+  document.getElementById("numtable").innerHTML = `<thead><tr><th>${bin > 1 ? "Week of" : "Date"}</th><th>Actual</th><th>Forecast</th><th>80% range</th></tr></thead><tbody>` + pts.slice().reverse().map(p => `<tr><td>${fmtY(p.d)}</td><td class="num">${p.a == null ? "–" : f0(p.a)}</td><td class="num">${f0(p.q50)}</td><td class="num">${p.q50 == null ? "–" : f0(p.q10) + " to " + f0(p.q90)}</td></tr>`).join("") + `</tbody>`;
+  document.querySelector("#numsbox summary").textContent = `Show the numbers (${unit()}, newest first)`;
+}
+
+// ---------- accuracy for the selected region or all 13
+const G = ["day 1", "days 2-7", "days 8-14", "days 15-31"], LAB = { "day 1": "Day 1", "days 2-7": "Days 2-7", "days 8-14": "Days 8-14", "days 15-31": "Days 15-31" };
+const BN = { pastwx: "past years' weather", normal: "normal for the date", flat_week: "same day last week" };
+function acc() {
+  const key = accAll ? "ALL" : reg, name = accAll ? "All 13 regions" : D.regions[reg].name, a = D.accuracy[key][meas];
+  document.getElementById("acc-reg").textContent = D.regions[reg].name;
+  document.getElementById("acc-reg").setAttribute("aria-pressed", !accAll); document.getElementById("acc-all").setAttribute("aria-pressed", accAll);
+  document.getElementById("acccap").textContent = `${name}, ${meas === "total" ? "daily total" : "daily peak"}: average miss (MAPE), lower is better. The best number in each row is in bold.`;
+  const cell = v => v == null ? "–" : v.toFixed(1) + "%";
+  const cols = r => [["This forecast", r.model], ["Grid operators", r.op != null ? r.op : null], ["Past years' weather", r.pastwx], ["Normal for the date", r.normal], ["Same day last week", r.flat_week]];
+  const best = r => Math.min(...cols(r).map(c => c[1]).filter(v => v != null));
+  let h = `<thead><tr><th>Days ahead</th>${cols(a["day 1"]).map(c => `<th>${c[0]}</th>`).join("")}<th>Days scored</th></tr></thead><tbody>`;
+  for (const g of G) { const r = a[g], b = best(r); h += `<tr><td>${LAB[g]}</td>${cols(r).map((c, j) => `<td class="num${j ? "" : " mine"}">${c[1] === b ? "<b>" + cell(c[1]) + "</b>" : cell(c[1])}</td>`).join("")}<td class="num">${r.n.toLocaleString("en-US")}</td></tr>`; }
+  document.getElementById("acc").innerHTML = h + "</tbody>";
+  document.getElementById("acccards").innerHTML = G.map(g => { const r = a[g], b = best(r);
+    return `<div class="card"><h3>${LAB[g]}</h3><dl>${cols(r).filter(c => c[1] != null).map(c => `<dt>${c[0]}</dt><dd class="num">${c[1] === b ? "<b>" + cell(c[1]) + "</b>" : cell(c[1])}</dd>`).join("")}</dl><p>${r.n.toLocaleString("en-US")} days scored</p></div>`; }).join("");
+  // sentences from the tests
+  const v = [];
+  for (const g of G) { const r = a[g], w = r.words, parts = { better: [], tie: [], worse: [] };
+    for (const k of ["pastwx", "normal", "flat_week"]) if (w[k]) parts[w[k]].push(BN[k]);
+    const bits = []; const and = a => a.length < 2 ? a.join("") : a.slice(0, -1).join(", ") + " and " + a[a.length - 1]; if (parts.better.length) bits.push(`better than ${and(parts.better)}`); if (parts.tie.length) bits.push(`a tie with ${and(parts.tie)}`); if (parts.worse.length) bits.push(`worse than ${and(parts.worse)}`);
+    let line = `<b>${LAB[g]}:</b> ${bits.join("; ")}.`;
+    if (g === "day 1" && r.op != null) line += r.op < r.model_on_op ? ` The grid operators' average miss is lower here (${r.op.toFixed(1)}% against my ${r.model_on_op.toFixed(1)}% on the same ${r.op_n.toLocaleString("en-US")} days).` : ` My average miss is lower than the grid operators' here (${r.model_on_op.toFixed(1)}% against ${r.op.toFixed(1)}% on the same ${r.op_n.toLocaleString("en-US")} days); there is no per-region test for this comparison.`;
+    v.push(`<li>${line}</li>`); }
+  document.getElementById("verdict").innerHTML = v.join("");
+  document.getElementById("rangecheck").innerHTML = `<b>Range check, ${name}:</b> ` + G.map(g => `${LAB[g]} ${a[g].cov80.toFixed(0)}% inside the 80% range, ${a[g].cov90.toFixed(0)}% inside the 90% range, typical 80% width ${a[g].width80.toFixed(0)}% of the actual`).join("; ") + ". The targets are 80% and 90%.";
+  // pooled operator paragraph, numbers from the data
+  const op = c => D.accuracy[c].total["day 1"].op, list = Object.keys(POS).filter(c => op(c) > 4).sort((x, y) => op(y) - op(x));
+  const better = Object.keys(POS).filter(c => D.accuracy[c].total["day 1"].op < D.accuracy[c].total["day 1"].model_on_op).map(c => D.regions[c].name);
+  const A = D.accuracy.ALL.total["day 1"];
+  document.getElementById("poolpara").textContent = `In this backtest the forecast beats every simple benchmark through day 14. From day 15 on it ties running the models on past years' weather, because the weather forecasts add little skill after about two weeks. Across all 13 regions my day-1 average miss is ${A.model_on_op.toFixed(1)}% against ${A.op.toFixed(1)}% for the grid operators, but that pooled result comes from regions where the operators' own forecasts miss by more (${list.map(c => `${D.regions[c].name} ${op(c).toFixed(1)}%`).join(", ")}). The operators' average miss is lower in ${better.join(", ")}, and on daily peaks overall. I won't claim a win over the operators until the live forecast has 90 days of record for days 1 to 7, and 365 days for days 8 to 31.`;
+  const LV = D.live, lp = document.getElementById("livepara");
+  if (LV && LV.first) {
+    const g = (LV.groups.total || {}), fy = s => new Date(s + "T12:00:00Z").toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
+    const bits = Object.keys(g).map(k => `${k}: ${g[k].model.toFixed(1)}% on ${g[k].n.toLocaleString("en-US")} region-days` + (g[k].op != null ? ` (grid operators ${g[k].op.toFixed(1)}% on ${g[k].op_n.toLocaleString("en-US")})` : ""));
+    lp.textContent = `Live record since ${fy(LV.first)}, daily totals, all regions: average miss ${bits.join("; ")}. ` + (bits.length ? "That is too short a record to compare with the benchmarks yet; I'll do that after 90 days for days 1 to 7 and a year for days 8 to 31." : "");
+    lp.hidden = !bits.length;
+  }
+}
+
+function draw() {
+  const r = D.regions[reg];
+  document.getElementById("rname").textContent = r.name;
+  document.getElementById("m-total").setAttribute("aria-pressed", meas === "total"); document.getElementById("m-peak").setAttribute("aria-pressed", meas === "peak");
+  document.querySelectorAll("[data-span]").forEach(b => b.setAttribute("aria-pressed", b.dataset.span === span));
+  document.getElementById("hstat").hidden = span === "1m"; if (span !== "1m") document.getElementById("tail").hidden = true;
+  tiles(); figs(r); acc();
+  if (span === "1m") chart(r); else history(reg);
+}
+
+function start(data) {
+  D = data; if (!D.regions[reg]) reg = "TEX";
+  const m = D.members, live = 31;
+  document.getElementById("banner").hidden = !D.sample;
+  document.getElementById("howmade").textContent = `The forecast uses only weather and the calendar. It runs four demand models on NOAA's ensemble of weather forecasts (${live} forecasts in the live run${D.sample ? `; this sample and the backtest used ${m}` : ""}) and on past years' weather, then averages them.`;
+  const iss = new Date(D.issued_utc.replace(" ", "T") + ":00Z");
+  const local = iss.toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZoneName: "short" });
+  document.getElementById("stamp").innerHTML = `<span>Issued <b>${fmtD(D.origin)}, ${D.issued_utc.slice(11)} UTC</b>${new Date().getTimezoneOffset() ? ` (${local})` : ""}</span><span>Days 1 to 31: <b>${fmtD(D.regions.TEX.days[0].d)} to ${fmtD(D.regions.TEX.days[30].d)}</b></span><span>Weather: <b>${m} NOAA forecasts${D.sample ? " in this sample" : ""} + past years</b></span>`;
+  document.querySelectorAll("[data-span]").forEach(b => b.addEventListener("click", () => { span = b.dataset.span; sel = null; draw(); }));
+  document.getElementById("m-total").addEventListener("click", () => { meas = "total"; draw(); });
+  document.getElementById("m-peak").addEventListener("click", () => { meas = "peak"; draw(); });
+  document.getElementById("acc-reg").addEventListener("click", () => { accAll = false; acc(); });
+  document.getElementById("acc-all").addEventListener("click", () => { accAll = true; acc(); });
+  draw();
+  let t, w0 = innerWidth; addEventListener("resize", () => { if (innerWidth === w0) return; w0 = innerWidth; clearTimeout(t); t = setTimeout(draw, 150); });
+}
+if (window.EF_DATA) start(window.EF_DATA);
+else fetch("data.json").then(r => r.json()).then(start).catch(() => { document.getElementById("stamp").textContent = "The forecast file did not load. Reload the page to try again."; });
+})();
+</script>
+<script src="/theme.js" defer></script>
+</body>
+</html>

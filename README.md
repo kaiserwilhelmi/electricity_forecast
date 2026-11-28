@@ -1,1 +1,68 @@
-# electricity_forecast
+# Electricity demand forecast
+
+A daily forecast of electricity use for the 13 U.S. grid regions that the Energy Information Administration reports
+on Form EIA-930. Each forecast covers the next 31 days, with a daily total and a daily peak hour for every region,
+and 19 quantiles for each (the page shows the 80% and 90% ranges). The page is at
+https://dawsonwilhelmi.com/electricity_forecast/.
+
+Every forecast is frozen when it is issued. The file goes into `forecasts/` and its SHA-256 goes into
+`forecasts/record.csv` in the same commit. Force pushes to `main` are blocked, so the git history shows when each
+file first appeared and that it has not changed since. Forecasts are graded in `results/live_scores.csv` once the
+target day has ended and EIA has posted all 24 hours. A scored row is never rescored, and the actual used is stored
+with it.
+
+## How it works
+
+- **Demand.** Hourly demand by balancing authority from EIA's six-month BALANCE files, summed into the 13 regions
+  on today's region membership. I rebuild the regions from the balancing authorities because EIA fills gaps in its
+  regional totals with the operators' own forecasts. An hour is left out if a utility's data is missing, filled in by
+  EIA, or far outside its usual level (rule in `ef/demand.py`).
+- **Weather.** 2 m temperature and dew point at 128 metro-area points, weighted by metro population (Census Vintage
+  2024). Actual weather is ERA5/ERA5T. Forecast weather is NOAA's GEFS v12 ensemble, all 31 members, from the 00Z run
+  of the issue day (to 16 days) and of the day before (days 17 to 31). Temperatures are bias-corrected by region,
+  month, lead day and hour, using 2020 to 2023 only.
+- **Models.** Four demand models on weather and calendar, averaged equally: the GEFCom2012 "vanilla" regression,
+  the same with recency effects, an additive spline model, and LightGBM on a detrended target. They are refit for each
+  month on the three years before it. Each weather path (31 GEFS members and up to ten past years' weather for the
+  same dates) runs through the models, and whole days of the models' past errors are added to give the range.
+- **Settings.** The recent-error correction (0.9 per day) and the weight on GEFS against past years' weather
+  (1.0 for days 1 to 7, 0.75 after) were chosen on forecasts issued from October 2020 to December 2023 and then
+  frozen. The ranges are scaled each day so that the 80% range covered 80% of the last 52 weeks of known targets;
+  federal holidays and the day after get their own scale.
+
+## Backtest
+
+`results/backtest/` holds the scripts and results of the weekly backtest from October 2020 to November 2026, run
+exactly as the live forecast is made, with only data available at each issue time. Settings were chosen on 2020 to
+2023 and frozen before the January 2024 to November 2026 period was scored. Held out, the average miss on daily
+totals was 2.4% for day 1, 3.3% for days 2 to 7, 5.2% for days 8 to 14 and 6.1% for days 15 to 31. The forecast beat
+every simple benchmark through day 14 and tied running the same models on past years' weather after that. The grid
+operators' own day-ahead forecasts were more accurate than mine in seven regions and on daily peaks.
+The backtest used 11 GEFS members because of download size; the live run uses all 31.
+
+## Running it
+
+```
+pip install -r requirements.txt
+python -m ef.live 2026-12-01   # forecast for an issue date (downloads EIA, ERA5T and GEFS data)
+python -m ef.grade             # score forecasts whose days are known
+python -m ef.page              # rebuild site/ data files
+```
+
+`.github/workflows/daily.yml` runs these at 16:23 UTC every day, with a retry at 18:23 UTC. No API keys are needed.
+
+## Sources
+
+- U.S. Energy Information Administration, Form EIA-930 Hourly Electric Grid Monitor, six-month BALANCE files.
+- NOAA Global Ensemble Forecast System v12, NOAA Open Data Dissemination program (bucket `noaa-gefs-pds`).
+- Copernicus Climate Change Service, ERA5 hourly reanalysis (Hersbach et al. 2020), via the NSF NCAR copy on AWS and
+  Google's ARCO-ERA5 store. Contains modified Copernicus Climate Change Service information.
+- U.S. Census Bureau, Vintage 2024 metropolitan population estimates.
+
+## Methods drawn on
+
+- Hong, Pinson and Fan (2014), Global Energy Forecasting Competition 2012, International Journal of Forecasting 30(2).
+- Wang, Liu and Hong (2016), Electric load forecasting with recency effect: a big data approach, International
+  Journal of Forecasting 32(3).
+- Gneiting and Raftery (2007), Strictly proper scoring rules, prediction, and estimation, JASA 102(477).
+- Diebold and Mariano (1995), Comparing predictive accuracy, JBES 13(3); Harvey, Leybourne and Newbold (1997), IJF 13(2).
