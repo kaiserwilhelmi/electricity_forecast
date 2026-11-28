@@ -304,15 +304,19 @@ function chart(r) {
   const pts = k => fc.map((p, i) => `${X(i + off).toFixed(1)},${Y(p[k]).toFixed(1)}`);
   const band = (a, b) => `M${pts(a).join("L")}L${pts(b).reverse().join("L")}Z`;
   s.push(`<g clip-path="url(#plot)"><path d="${band("q05", "q95")}" fill="${c.steel}" fill-opacity=".14"/><path d="${band("q05", "q95")}" fill="none" stroke="${c.steel}" stroke-opacity=".45" stroke-width="1"/></g><path d="${band("q10", "q90")}" fill="${c.steel}" fill-opacity=".30"/>`);
-  const last = hist[off - 1].actual;
-  s.push(`<path d="M${last != null ? `${X(off - 1).toFixed(1)},${Y(last).toFixed(1)}L` : ""}${pts("q50").join("L")}" fill="none" stroke="${c.steel}" stroke-width="2"/>`);
+  // the middle line starts at the last posted actual; days EIA has not posted yet (the issue day is never complete at
+  // 16:23 UTC) are bridged with a dashed segment, so the chart has no empty stretch
+  let li = off - 1; while (li >= 0 && hist[li].actual == null && li >= off - 3) li--;
+  const last = li >= 0 ? hist[li].actual : null;
+  if (last != null && li < off - 1) s.push(`<path d="M${X(li).toFixed(1)},${Y(last).toFixed(1)}L${pts("q50")[0]}" fill="none" stroke="${c.steel}" stroke-width="1.5" stroke-dasharray="3 3"/>`);
+  s.push(`<path d="M${last != null && li === off - 1 ? `${X(li).toFixed(1)},${Y(last).toFixed(1)}L` : ""}${pts("q50").join("L")}" fill="none" stroke="${c.steel}" stroke-width="2"/>`);
   const nm = fc.map((p, i) => normalOf(p) == null ? null : `${X(i + off).toFixed(1)},${Y(normalOf(p)).toFixed(1)}`).filter(Boolean);
   if (nm.length) s.push(`<path d="M${nm.join("L")}" fill="none" stroke="${c.pencil}" stroke-width="1.5" stroke-dasharray="4 4"/>`);
   // actuals: filled dot, ringed when outside the 80% range of the forecast made for that day; gap marks on the axis
   all.forEach((p, i) => {
     const ref = i < off ? p.past : p;
     if (p.actual != null) { const out = ref && (p.actual < ref.q10 || p.actual > ref.q90); s.push(`<circle cx="${X(i)}" cy="${Y(p.actual)}" r="3.2" fill="${c.paper}"/>${out ? `<circle cx="${X(i)}" cy="${Y(p.actual)}" r="6" fill="none" stroke="${c.paper}" stroke-width="1.2"/>` : ""}`); }
-    else if (i < off) s.push(`<text x="${X(i)}" y="${f.H - f.B - 3}" text-anchor="middle" font-size="${f.fs}" fill="${c.faint}">×</text>`);
+    else if (i < off && i < li) s.push(`<text x="${X(i)}" y="${f.H - f.B - 3}" text-anchor="middle" font-size="${f.fs}" fill="${c.faint}">×</text>`);
   });
   // Mondays (every other one on a phone) and holiday ticks
   let mi = 0;
@@ -326,7 +330,7 @@ function chart(r) {
     let t = `<b>${fmtW(p.d)}${i >= off ? ", day " + p.lead : ""}${h ? ", " + h : ""}</b><br>`;
     if (i < off) {
       t += p.past ? `Forecast made ${p.past.lead} day${p.past.lead > 1 ? "s" : ""} before (issued ${fmtD(p.past.issued)}): <span class="num">${f0(p.past.q50)}</span>, 80% range <span class="num">${f0(p.past.q10)} to ${f0(p.past.q90)}</span>. ` : "";
-      t += p.actual != null ? `Actual <span class="num">${f0(p.actual)}</span> ${unit()}${p.past && (p.actual < p.past.q10 || p.actual > p.past.q90) ? ", outside the range" : ""}.` : `Actual left out: a utility's data was missing.`;
+      t += p.actual != null ? `Actual <span class="num">${f0(p.actual)}</span> ${unit()}${p.past && (p.actual < p.past.q10 || p.actual > p.past.q90) ? ", outside the range" : ""}.` : (i > li ? (i === off - 1 ? `This is the day the forecast was issued. EIA has not posted the whole day yet, so it has no actual here; the dashed line bridges to day 1.` : `EIA has not posted this whole day yet.`) : `Actual left out: a utility's data was missing.`);
     } else {
       t += `Forecast <span class="num">${f0(p.q50)}</span> ${unit()}, 80% range <span class="num">${f0(p.q10)} to ${f0(p.q90)}</span>`;
       if (normalOf(p) != null) t += `, normal <span class="num">${f0(normalOf(p))}</span>`;
@@ -483,7 +487,7 @@ function start(data) {
   document.getElementById("howmade").textContent = `The forecast uses only weather and the calendar. It runs four demand models on NOAA's ensemble of weather forecasts (${live} forecasts in the live run${D.sample ? `; this sample and the backtest used ${m}` : ""}) and on past years' weather, then averages them.`;
   const iss = new Date(D.issued_utc.replace(" ", "T") + ":00Z");
   const local = iss.toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZoneName: "short" });
-  document.getElementById("stamp").innerHTML = `<span>Issued <b>${fmtD(D.origin)}, ${D.issued_utc.slice(11)} UTC</b>${new Date().getTimezoneOffset() ? ` (${local})` : ""}</span><span>Days 1 to 31: <b>${fmtD(D.regions.TEX.days[0].d)} to ${fmtD(D.regions.TEX.days[30].d)}</b></span><span>Weather: <b>${m} NOAA forecasts${D.sample ? " in this sample" : ""} + past years</b></span>`;
+  document.getElementById("stamp").innerHTML = `<span>Issued <b>${fmtD(D.origin)}, ${D.issued_utc.slice(11)} UTC</b>${(+D.issued_utc.slice(11, 13) * 60 + +D.issued_utc.slice(14, 16)) > 17 * 60 ? " (later than the usual 16:23 UTC)" : ""}${new Date().getTimezoneOffset() ? ` (${local})` : ""}</span><span>Days 1 to 31: <b>${fmtD(D.regions.TEX.days[0].d)} to ${fmtD(D.regions.TEX.days[30].d)}</b></span><span>Weather: <b>${m} NOAA forecasts${D.sample ? " in this sample" : ""} + past years</b></span>`;
   document.querySelectorAll("[data-span]").forEach(b => b.addEventListener("click", () => { span = b.dataset.span; sel = null; draw(); }));
   document.getElementById("m-total").addEventListener("click", () => { meas = "total"; draw(); });
   document.getElementById("m-peak").addEventListener("click", () => { meas = "peak"; draw(); });
