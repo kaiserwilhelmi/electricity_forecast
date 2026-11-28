@@ -6,7 +6,7 @@ and 19 quantiles for each (the page shows the 80% and 90% ranges). The page is a
 https://dawsonwilhelmi.com/electricity_forecast/.
 
 Every forecast is frozen when it is issued. The file goes into `forecasts/` and its SHA-256 goes into
-`forecasts/record.csv` in the same commit. Force pushes to `main` are blocked, so the git history shows when each
+`forecasts/record.csv` in the same commit. Force pushes to `main` are blocked (since Nov 28 2026 at 20:46 UTC, six minutes after the first forecast), so the git history shows when each
 file first appeared and that it has not changed since. Forecasts are graded in `results/live_scores.csv` once the
 target day has ended and EIA has posted all 24 hours. A scored row is never rescored, and the actual used is stored
 with it.
@@ -32,13 +32,26 @@ with it.
 
 ## Backtest
 
-`results/backtest/` holds the scripts and results of the weekly backtest from October 2020 to November 2026, run
-exactly as the live forecast is made, with only data available at each issue time. Settings were chosen on 2020 to
-2023 and frozen before the January 2024 to November 2026 period was scored. Held out, the average miss on daily
-totals was 2.4% for day 1, 3.3% for days 2 to 7, 5.2% for days 8 to 14 and 6.1% for days 15 to 31. The forecast beat
-every simple benchmark through day 14 and tied running the same models on past years' weather after that. The grid
-operators' own day-ahead forecasts were more accurate than mine in seven regions and on daily peaks.
-The backtest used 11 GEFS members because of download size; the live run uses all 31.
+`results/backtest/` holds the scripts and results of the weekly backtest from October 2020 to November 2026, made with
+the same models and settings as the live forecast and with only data available at each issue time. Settings were chosen
+on 2020 to 2023 and frozen before the January 2024 to November 2026 period was scored.
+
+The backtest differs from the live forecast in these ways:
+
+- The live forecast does not yet apply the recent-error correction, because EIA's six-month file has not posted the
+  hours it needs by 16:23 UTC. The backtest assumed they were there.
+- The backtest used 11 GEFS members because of download size; the live run uses all 31.
+- The backtest used EIA's final data and ERA5 weather for the morning of the issue day.
+- Backtest forecasts were weekly; live forecasts are daily.
+- The range calibration was revised after I had seen its coverage on the held-out period, so the held-out range
+  coverage is not a clean out-of-sample result.
+
+The live forecast does not yet use the last day's demand, so its first week will likely miss by more than these
+backtest figures. Held out, the average miss on daily totals was 2.4% for day 1, 3.3% for days 2 to 7, 5.2% for days
+8 to 14 and 6.1% for days 15 to 31. The forecast beat every simple benchmark through day 14. Past day 14 it is a normal-weather outlook: about 17% more
+accurate than the normal for the date, and no better than the same models run on past years' weather (1.6% lower
+pinball loss, Holm p = 0.18). The grid operators' own day-ahead forecasts were more accurate than mine in
+seven regions and on daily peaks.
 
 ## Running it
 

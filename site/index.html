@@ -105,6 +105,10 @@ td b { color: var(--paper, #eef2f8); font-weight: 600; }
 td.mine { color: var(--paper, #eef2f8); }
 .nums table { font-size: 13.5px; min-width: 460px; }
 .acc-cards { display: none; }
+table.check td .rng { display: block; font-size: 12px; color: var(--faint, #7d89a1); white-space: nowrap; }
+table.check td.yes { color: var(--steel, #7cc7f2); }
+table.check tr.all td { color: var(--paper, #eef2f8); border-bottom: 0; white-space: nowrap; }
+@media (max-width: 600px) { table.check { font-size: 14px; } table.check th, table.check td { padding-left: 10px; } }
 @media (max-width: 600px) { .acc-table { display: none; } .acc-cards { display: grid; gap: 10px; margin-top: 12px; } }
 .card { background: var(--ink-2, #0e1422); border: 1px solid var(--rule, #25324a); border-radius: 10px; padding: 12px 14px; }
 .card h3 { font-size: 16px; margin-bottom: 6px; }
@@ -133,7 +137,7 @@ ul.plain li { margin-bottom: 8px; }
     <div class="intro">
       <h1>Electricity demand, the next 31 days</h1>
       <p>I forecast how much electricity each of the 13 U.S. grid regions will use every day for the next month, with a range for each day. A new forecast goes out once a day. Each one is frozen when it is issued and graded against what actually happened.</p>
-      <p id="howmade">The forecast uses only weather and the calendar. It runs four demand models on NOAA's ensemble of weather forecasts and on past years' weather, then averages them.</p>
+      <p id="howmade">The forecast uses weather forecasts, past weather, past demand and the calendar. It fits four demand models to the last three years of demand, runs them on NOAA's ensemble of weather forecasts and on past years' weather, then averages them.</p>
       <div class="stamp" id="stamp"></div>
     </div>
 
@@ -162,15 +166,24 @@ ul.plain li { margin-bottom: 8px; }
         <div id="chart" tabindex="0" aria-label="Chart. Use the left and right arrow keys to move between days."></div>
         <div class="figs" id="figs"></div>
         <div class="keys" id="keys"></div>
+        <p class="small" id="skill">Past day 14 this is a normal-weather outlook. In the 2024 to 2026 backtest it was about 17% more accurate than the normal for the date, and no better than the same models run on past years' weather (1.6% better, not a significant difference).</p>
         <p class="tail" id="tail" hidden></p>
         <div id="hstat" hidden></div>
         <details class="nums" id="numsbox"><summary>Show the numbers</summary><div class="tscroll"><table id="numtable"></table></div></details>
       </div>
     </div>
 
+    <section id="checksec">
+      <h2>The latest day against the forecast</h2>
+      <p id="checkcap"></p>
+      <div class="tscroll"><table id="checktab" class="check"></table></div>
+      <p class="small" id="checknote"></p>
+    </section>
+
     <section>
       <h2>How it has done</h2>
-      <p>These numbers come from a backtest on weekly forecasts issued from January 2024 to November 2026, made exactly as the live forecast is made, with only data available at the time. The settings were chosen on 2020 to 2023 and then frozen before scoring this period.</p>
+      <p>These numbers come from a backtest on weekly forecasts issued from January 2024 to November 2026, made with the same models and settings as the live forecast and with only data available at the time. The settings were chosen on 2020 to 2023 and then frozen before scoring this period. The backtest differs from the live forecast in a few ways. The live forecast does not yet correct for the last day's demand error, because EIA's file has not posted those hours when it runs. The backtest used 11 NOAA weather forecasts, where the live run uses 31. It used EIA's final data and actual weather for the morning of the issue day. Its forecasts were weekly, not daily. And I revised how the ranges are set after I had seen how they did on this period, so the range coverage below is not a clean test.</p>
+      <p>The live forecast does not yet use the last day's demand, so its first week will likely miss by more than these backtest figures.</p>
       <div class="seg" role="group" aria-label="Accuracy for"><button type="button" id="acc-reg" aria-pressed="true">Texas</button><button type="button" id="acc-all" aria-pressed="false">All 13 regions</button></div>
       <p class="small" id="acccap" style="margin-top:10px"></p>
       <div class="tscroll acc-table"><table id="acc"></table></div>
@@ -269,7 +282,7 @@ function figs(r) {
 }
 
 // ---------- shared chart frame: real pixel width, phone aspect
-const tanc = (x, f) => x < f.L + 22 ? "start" : x > f.W - f.R - 22 ? "end" : "middle";
+const tanc = (x, f) => x < f.L + 22 ? "start" : "middle";   // the right side has the axis margin to run into
 function frame(el) {
   const W = Math.max(280, Math.round(el.clientWidth || 600)), narrow = W < 480;
   return { W, H: narrow ? Math.round(W * 1.0) : Math.round(Math.min(380, W * 0.5)), L: 4, R: narrow ? 46 : 54, T: 12, B: 26, narrow, fs: narrow ? 12 : 12.5 };
@@ -307,6 +320,9 @@ function chart(r) {
   yaxis(s, f, lo, hi, c, Y);
   const xi = X(off - 0.5);
   s.push(`<line x1="${xi}" x2="${xi}" y1="${f.T}" y2="${f.H - f.B}" stroke="${c.rule2}"/><text x="${xi + 4}" y="${f.T + 2}" font-size="${f.fs}" fill="${c.faint}" dominant-baseline="hanging">issued</text>`);
+  // past day 14 the weather forecast adds no measurable skill: label that part of the forecast as an outlook
+  if (n > off + 14) { const xo = X(off + 13.5);
+    s.push(`<line x1="${xo}" x2="${xo}" y1="${f.T}" y2="${f.H - f.B}" stroke="${c.rule2}" stroke-dasharray="3 4"/><text x="${f.W - f.R - 4}" y="${f.T + 2}" text-anchor="end" font-size="${f.fs}" fill="${c.faint}" dominant-baseline="hanging" paint-order="stroke" stroke="${c.ink2}" stroke-width="4" stroke-linejoin="round">${f.narrow ? `<tspan x="${f.W - f.R - 4}">Normal-weather</tspan><tspan x="${f.W - f.R - 4}" dy="1.25em">outlook</tspan>` : "Normal-weather outlook"}</text>`); }
   // earlier forecasts, in runs of consecutive days
   const runs = []; let cur = [];
   hist.forEach((h, i) => { if (h.past) cur.push([i, h.past]); else if (cur.length) { runs.push(cur); cur = []; } }); if (cur.length) runs.push(cur);
@@ -494,17 +510,41 @@ function draw() {
   if (span === "1m") chart(r); else history(reg);
 }
 
+// ---------- the newest day with both a day-ahead forecast and EIA's posted actual
+function check() {
+  const K = D.check, cap = document.getElementById("checkcap"), tab = document.getElementById("checktab"), note = document.getElementById("checknote");
+  if (!K) { document.getElementById("checksec").hidden = true; return; }
+  if (!K.d) {
+    cap.textContent = K.next ? `The first comparison will be ${fmtW(K.next)}, the first day of the forecast issued ${fmtD(K.issued)}. EIA usually posts a full day by the next morning, so it should appear with the forecast issued ${fmtD(new Date(dt(K.next).getTime() + 864e5).toISOString().slice(0, 10))}.` : "";
+    tab.innerHTML = ""; note.textContent = ""; return;
+  }
+  const rows = Object.entries(K.regions).sort((a, b) => a[1].name.localeCompare(b[1].name)), got = rows.filter(([, r]) => r.actual != null);
+  cap.textContent = `${fmtW(K.d)}${D.holidays && D.holidays[K.d] ? ` (${D.holidays[K.d]})` : ""}: ${K.backtest ? "the backtest forecast" : "the forecast"} issued ${fmtD(K.issued)}, ${K.lead === 1 ? "one day" : K.lead + " days"} ahead, against the daily total EIA has posted so far, in GWh.`;
+  let h = `<tr><th>Region</th><th>Forecast</th><th>Actual</th><th>Miss</th><th>Range</th></tr>`;
+  for (const [, r] of rows) {
+    const miss = r.miss == null ? "–" : `${r.miss > 0 ? "+" : r.miss < 0 ? "−" : ""}${Math.abs(r.miss).toFixed(1)}%`;
+    h += `<tr><td>${r.name}</td><td><b>${f0(r.q50)}</b><span class="rng">${f0(r.q10)} to ${f0(r.q90)}</span></td><td>${r.actual == null ? "not posted" : f0(r.actual)}</td><td>${miss}</td><td class="${r.in80 ? "yes" : ""}">${r.in80 == null ? "–" : r.in80 ? "In" : "Out"}</td></tr>`;
+  }
+  if (got.length) {
+    const avg = got.reduce((s, [, r]) => s + Math.abs(r.miss), 0) / got.length, n80 = got.filter(([, r]) => r.in80).length;
+    h += `<tr class="all"><td>All posted</td><td></td><td></td><td>${avg.toFixed(1)}%</td><td>${n80} of ${got.length} in</td></tr>`;
+  }
+  tab.innerHTML = h;
+  note.textContent = `Miss is the forecast's middle against the actual (+ means the forecast was too high); the last row averages the size of the misses. Range says whether the actual fell inside the 80% range shown under each forecast, which should happen about 8 times in 10. ${got.length < rows.length ? "Regions marked not posted are waiting on at least one utility's data. " : ""}EIA can still revise these figures. Each forecast is graded for the record three days after the day ends, with the actual it used stored alongside.`;
+}
+
 function start(data) {
   D = data; if (!D.regions[reg]) reg = "TEX";
   const m = D.members, live = 31;
   document.getElementById("banner").hidden = !D.sample;
-  document.getElementById("howmade").textContent = `The forecast uses only weather and the calendar. It runs four demand models on NOAA's ensemble of weather forecasts (${live} forecasts in the live run${D.sample ? `; this sample and the backtest used ${m}` : ""}) and on past years' weather, then averages them.`;
+  document.getElementById("howmade").textContent = `The forecast uses weather forecasts, past weather, past demand and the calendar. It fits four demand models to the last three years of demand, runs them on NOAA's ensemble of weather forecasts (${live} forecasts in the live run${D.sample ? `; this sample and the backtest used ${m}` : ""}) and on past years' weather, then averages them.`;
   const iss = new Date(D.issued_utc.replace(" ", "T") + ":00Z");
   const local = iss.toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZoneName: "short" });
   document.getElementById("stamp").innerHTML = `<span>Issued <b>${fmtD(D.origin)}, ${D.issued_utc.slice(11)} UTC</b>${(+D.issued_utc.slice(11, 13) * 60 + +D.issued_utc.slice(14, 16)) > 17 * 60 ? " (later than the usual 16:23 UTC)" : ""}${new Date().getTimezoneOffset() ? ` (${local})` : ""}</span><span>Days 1 to 31: <b>${fmtD(D.regions.TEX.days[0].d)} to ${fmtD(D.regions.TEX.days[30].d)}</b></span><span>Weather: <b>${m} NOAA forecasts${D.sample ? " in this sample" : ""} + past years</b></span>`;
   document.querySelectorAll("[data-span]").forEach(b => b.addEventListener("click", () => { span = b.dataset.span; sel = null; draw(); }));
   document.getElementById("m-total").addEventListener("click", () => { meas = "total"; draw(); });
   document.getElementById("m-peak").addEventListener("click", () => { meas = "peak"; draw(); });
+  check();
   document.getElementById("acc-reg").addEventListener("click", () => { accAll = false; acc(); });
   document.getElementById("acc-all").addEventListener("click", () => { accAll = true; acc(); });
   draw();
