@@ -44,4 +44,5 @@ Still to do: give each holiday its own effect in the models, refit and rescore, 
 - GEFS afternoon temperatures ran cool and dew points ran low (CAL about 3 °C). Corrected by region, month, lead day and hour, using tuning origins only.
 - ARCO-ERA5 has no data for Nov 18 2026; filled from the same hour on the days either side.
 
-Full tables: summary_by_lead.csv, summary_by_region.csv, tests.csv, coverage.csv, tuned.json in this folder. Day-1 numbers were rechecked from raw data with check_day1.py (model 2.42, operator 2.88).
+Full tables: summary_by_lead.csv, summary_by_region.csv, tests.csv, coverage.csv, tuned.json in this folder.
+**summary_by_lead.csv, summary_by_region.csv and coverage.csv are from evaluate.py, before range calibration.** Their error columns match the page, but their range coverage and width columns are for the uncalibrated ranges, so they differ from the page (for example Texas day-1 totals: 86.0% inside the 90% range here, 90.1% on the page). calibration_summary.csv has the calibrated coverage. The page's table (data/static/accuracy_backtest.json) is written by accuracy_backtest.py from the scored and calibrated runs. Day-1 numbers were rechecked from raw data with check_day1.py (model 2.42, operator 2.88).

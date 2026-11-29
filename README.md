@@ -40,7 +40,9 @@ retry can run. If both runs fail, the day is logged as missed.
 ## Backtest
 
 `results/backtest/` holds the scripts and results of the weekly backtest from October 2020 to November 2026, made with
-the same models and settings as the live forecast. Settings were chosen on 2020 to 2023 and frozen before the January 2024 to November 2026 period was scored.
+the same models and settings as the live forecast. The model settings were chosen on 2020 to 2023 and frozen before the
+January 2024 to November 2026 period was scored. The range widths were revised afterwards (see the last point below).
+`accuracy_backtest.py` there writes the page's accuracy table.
 
 The backtest differs from the live forecast in these ways:
 
@@ -55,9 +57,10 @@ The backtest differs from the live forecast in these ways:
 
 The live forecast does not yet use the last day's demand, so its first week will likely miss by more than these
 backtest figures. Held out, the average miss on daily totals was 2.4% for day 1, 3.3% for days 2 to 7, 5.2% for days
-8 to 14 and 6.1% for days 15 to 31. The forecast beat every simple benchmark through day 14. Past day 14 it is a normal-weather outlook: about 17% more
-accurate than the normal for the date, and no better than the same models run on past years' weather (1.6% lower
-pinball loss, Holm p = 0.18). The grid operators' own day-ahead forecasts were more accurate than mine in
+8 to 14 and 6.1% for days 15 to 31. The forecast beat every simple benchmark through day 14. Past day 14 it is a normal-weather outlook: it had a 17% smaller
+average miss than the normal for the date (6.09% against 7.35%), and came within 1% of the same models run on past
+years' weather (6.09% against 6.14%; the Diebold-Mariano test on pinball loss finds no significant difference, Holm
+p = 0.18). The grid operators' own day-ahead forecasts were more accurate than mine in
 seven regions and on daily peaks.
 
 ## Running it
@@ -81,8 +84,18 @@ python -m ef.page              # rebuild site/ data files
 
 ## Methods drawn on
 
-- Hong, Pinson and Fan (2014), Global Energy Forecasting Competition 2012, International Journal of Forecasting 30(2).
+- Hong, Pinson and Fan (2014), Global Energy Forecasting Competition 2012, International Journal of Forecasting 30(2),
+  357-363. doi:10.1016/j.ijforecast.2013.07.001
 - Wang, Liu and Hong (2016), Electric load forecasting with recency effect: a big data approach, International
-  Journal of Forecasting 32(3).
-- Gneiting and Raftery (2007), Strictly proper scoring rules, prediction, and estimation, JASA 102(477).
-- Diebold and Mariano (1995), Comparing predictive accuracy, JBES 13(3); Harvey, Leybourne and Newbold (1997), IJF 13(2).
+  Journal of Forecasting 32(3), 585-597. doi:10.1016/j.ijforecast.2015.09.006
+- Ke et al. (2017), LightGBM: a highly efficient gradient boosting decision tree, Advances in Neural Information
+  Processing Systems 30, 3146-3154. https://papers.nips.cc/paper/6907-lightgbm-a-highly-efficient-gradient-boosting-decision-tree
+- Gneiting and Raftery (2007), Strictly proper scoring rules, prediction, and estimation, JASA 102(477), 359-378.
+  doi:10.1198/016214506000001437
+- Diebold and Mariano (1995), Comparing predictive accuracy, JBES 13(3), 253-263. doi:10.1080/07350015.1995.10524599
+- Harvey, Leybourne and Newbold (1997), Testing the equality of prediction mean squared errors, IJF 13(2), 281-291.
+  doi:10.1016/S0169-2070(96)00719-4
+- Holm (1979), A simple sequentially rejective multiple test procedure, Scandinavian Journal of Statistics 6(2),
+  65-70. https://www.jstor.org/stable/4615733
+- Hersbach et al. (2020), The ERA5 global reanalysis, Quarterly Journal of the Royal Meteorological Society 146(730),
+  1999-2049. doi:10.1002/qj.3803
