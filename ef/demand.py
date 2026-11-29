@@ -22,10 +22,16 @@ CONTEXT_DAYS = 31      # extra days read before that, so rolling medians have a 
 def half_name(t):
     return f"EIA930_BALANCE_{t.year}_{'Jan_Jun' if t.month <= 6 else 'Jul_Dec'}.csv"
 
-def fetch(name, log):
+def fetch(name, log, may_be_missing=False):
     for a in range(5):
         try:
             r = requests.get(f"{BASE}/{name}", timeout=600, headers={"User-Agent": "electricity-forecast (GitHub Actions)"})
+            # a file EIA has not posted comes back as a 404 or as an HTML page with status 200
+            absent = r.status_code == 404 or (r.ok and "html" in r.headers.get("Content-Type", "").lower())
+            if absent and may_be_missing:
+                log.append({"file": name, "missing": True}); print(f"::warning::{name} is not posted yet; using the previous half-year file only")
+                return None
+            if absent: raise RuntimeError(f"{name} is not posted (status {r.status_code}, {r.headers.get('Content-Type')})")
             r.raise_for_status(); break
         except Exception as e:
             if a == 4: raise
@@ -75,12 +81,13 @@ def update(now=None):
     now = pd.Timestamp(now or pd.Timestamp.now("UTC").tz_localize(None))
     start = (now - pd.Timedelta(days=REBUILD_DAYS)).floor("D"); ctx = start - pd.Timedelta(days=CONTEXT_DAYS)
     names = sorted({half_name(ctx), half_name(now)})
-    log = []; a = pd.concat([fetch(n, log) for n in names], ignore_index=True)
+    # early in January and July EIA may not have posted the new half-year file yet: the previous one then covers the window
+    log = []; a = pd.concat([fetch(n, log, may_be_missing=(n == half_name(now) and len(names) > 1)) for n in names], ignore_index=True)
     a = a[a.utc_end > ctx]
     bas = pd.read_csv(f"{ROOT}/data/static/ba_regions.csv")
     # last posted hour per BA, logged with each forecast to pin down when the needed hours reach the file
     lb = a[(a.d_raw > 0) & a.ba.isin(bas.ba)].groupby("ba").utc_end.max()
-    log[-1]["ba_last_hour_end_utc"] = {b: t.strftime("%Y-%m-%d %H:%M") for b, t in lb.items()}
+    log[-1 if "sha256" in log[-1] else 0]["ba_last_hour_end_utc"] = {b: t.strftime("%Y-%m-%d %H:%M") for b, t in lb.items()}
     r = build(a, bas, start)
     # rewrite the monthly files the window touches, keeping rows before `start`
     for (y, mo), g in r.groupby([r.utc.dt.year, r.utc.dt.month]):

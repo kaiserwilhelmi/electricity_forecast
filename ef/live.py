@@ -71,6 +71,8 @@ def run_region(region, D, dem, wx, recs, resid_all, cal):
     e_last = np.nan
     if len(lastj) == 24 and np.isfinite(y_all.reindex(lastj)).all():
         p, _ = E.predict_combined(M, feat_all.loc[lastj]); e_last = float(np.mean(y_all.reindex(lastj).values / p - 1))
+    e_seen = None if np.isnan(e_last) else round(e_last, 5)
+    if METHOD == "v1-no-correction": e_last = np.nan   # the label must hold even on a day the hours happen to be there
     hist = era[(era.index < D) & (era.index >= D - pd.Timedelta(hours=72))]
     paths = {("ens", k): v for k, v in WX.member_paths(recs, D, region, BIAS["gefs_bias"], BIAS["gefs_bias_hour"], BIAS["gefs_bias_td"]).items()}
     paths.update({("clim", k): v for k, v in climate_paths(D, era).items()})
@@ -105,7 +107,7 @@ def run_region(region, D, dem, wx, recs, resid_all, cal):
                       "flat_week": None if not np.isfinite(bm[m]["flat_week"][di]) else round(float(bm[m]["flat_week"][di]), 1)}
         out.append(rec)
     print(region, "paths", used, "e_last", None if np.isnan(e_last) else round(e_last, 4), round(time.time() - t0), "s", flush=True)
-    return {"name": E.NAMES[region], "tz": E.TZNAME[region], "e_last": None if np.isnan(e_last) else round(e_last, 5),
+    return {"name": E.NAMES[region], "tz": E.TZNAME[region], "e_last": None if np.isnan(e_last) else round(e_last, 5), "e_last_available": e_seen,
             "paths": used, "resid_days": int(len(cand)), "days": out}
 
 def cal_table(dem):
@@ -145,7 +147,7 @@ def main(D=None):
     regions = {reg: run_region(reg, D, dem, wx, recs, None, cal) for reg in E.REGIONS}
     check(regions)
     nulls = [r for r, x in regions.items() if x["e_last"] is None]
-    if nulls: print(f"::warning::recent-error correction not applied (e_last null) in {len(nulls)} of {len(regions)} regions: {' '.join(nulls)}", flush=True)
+    if nulls: print(f"::warning::recent-error correction not applied (e_last null) in {len(nulls)} of {len(regions)} regions: {' '.join(nulls)}; its 24 hours were posted in {sum(x['e_last_available'] is not None for x in regions.values())}", flush=True)
     run = {k: os.environ.get(v) for k, v in (("run_id", "GITHUB_RUN_ID"), ("event", "GITHUB_EVENT_NAME"), ("workflow_sha", "GITHUB_SHA"))}
     run["trigger"] = "scheduled" if run["event"] == "schedule" else "manual"
     sha = subprocess.run(["git", "-C", ROOT, "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip() or None

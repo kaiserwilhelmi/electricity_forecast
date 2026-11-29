@@ -4,7 +4,7 @@ appending lines since the last commit.
 
 Usage: python -m ef.verify            check files against record.csv and both logs against HEAD
        python -m ef.verify missed D   append a "missed" row for issue date D to runs.csv"""
-import os, sys, csv, hashlib, subprocess
+import os, sys, csv, glob, hashlib, subprocess
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -22,6 +22,9 @@ def main():
         if not os.path.exists(p): fail(f"{r['file']} is in record.csv but missing")
         b = open(p, "rb").read()
         if hashlib.sha256(b).hexdigest() != r["sha256"] or len(b) != int(r["bytes"]): fail(f"{r['file']} does not match its SHA-256 in record.csv")
+    listed = {r["file"] for r in rows}
+    for p in sorted(glob.glob(f"{ROOT}/forecasts/*/*.json")):
+        if os.path.relpath(p, ROOT) not in listed: fail(f"{os.path.relpath(p, ROOT)} is not in record.csv")
     for rel in ("forecasts/record.csv", "forecasts/runs.csv"):
         old = at_head(rel)
         now = open(f"{ROOT}/{rel}").read() if os.path.exists(f"{ROOT}/{rel}") else ""
