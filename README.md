@@ -11,6 +11,13 @@ file first appeared and that it has not changed since. Forecasts are graded in `
 target day has ended and EIA has posted all 24 hours. A scored row is never rescored, and the actual used is stored
 with it.
 
+`forecasts/runs.csv` logs every run that made or missed a forecast, with its method, trigger, GitHub run id and
+commit. The first forecast (Nov 28 2026) was a manual run; the headline live record on the page counts scheduled runs
+only, one method at a time. Forecasts made as `v1-no-correction` ran without the recent-error correction. Each run
+re-hashes every frozen file against `record.csv` and stops if one has changed. It also stops, freezing nothing, if any
+GEFS file is missing, any quantile is not finite, or weather ends before 12:00 UTC on the issue day, so the 18:23 UTC
+retry can run. If both runs fail, the day is logged as missed.
+
 ## How it works
 
 - **Demand.** Hourly demand by balancing authority from EIA's six-month BALANCE files, summed into the 13 regions
@@ -33,15 +40,15 @@ with it.
 ## Backtest
 
 `results/backtest/` holds the scripts and results of the weekly backtest from October 2020 to November 2026, made with
-the same models and settings as the live forecast and with only data available at each issue time. Settings were chosen
-on 2020 to 2023 and frozen before the January 2024 to November 2026 period was scored.
+the same models and settings as the live forecast. Settings were chosen on 2020 to 2023 and frozen before the January 2024 to November 2026 period was scored.
 
 The backtest differs from the live forecast in these ways:
 
 - The live forecast does not yet apply the recent-error correction, because EIA's six-month file has not posted the
   hours it needs by 16:23 UTC. The backtest assumed they were there.
 - The backtest used 11 GEFS members because of download size; the live run uses all 31.
-- The backtest used EIA's final data and ERA5 weather for the morning of the issue day.
+- The backtest used EIA's final data and ERA5 weather for the morning of the issue day, and its screen for bad
+  demand hours used a centered 31-day median, which looks 15 days past each hour.
 - Backtest forecasts were weekly; live forecasts are daily.
 - The range calibration was revised after I had seen its coverage on the held-out period, so the held-out range
   coverage is not a clean out-of-sample result.
