@@ -123,7 +123,7 @@ def live_summary(o):
             r = {"n": int(len(x)), "model": round(100 * x.model_ape.mean(), 2)}
             for k in ("pastwx", "normal", "flat_week"):
                 v = x[f"{k}_ape"].dropna(); r[k] = round(100 * v.mean(), 2) if len(v) else None
-            op = x.dropna(subset=["operator_ape"])
+            op = x.dropna(subset=["operator_ape", "model_ape"])   # days both forecasts cover
             if len(op): r["op_n"] = int(len(op)); r["op"] = round(100 * op.operator_ape.mean(), 2); r["model_on_op"] = round(100 * op.model_ape.mean(), 2)
             r["cov80"] = round(100 * ((x.q10 <= x.y) & (x.y <= x.q90)).mean(), 1)
             out["groups"].setdefault(m, {})[g] = r
