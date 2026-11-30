@@ -15,8 +15,8 @@ with it.
 commit. The first forecast (Nov 28 2026) was a manual run; the headline live record on the page counts scheduled runs
 only, one method at a time. Forecasts made as `v1-no-correction` ran without the recent-error correction. Each run
 re-hashes every frozen file against `record.csv` and stops if one has changed. It also stops, freezing nothing, if any
-GEFS file is missing, any quantile is not finite, or weather ends before 12:00 UTC on the issue day, so the 18:23 UTC
-retry can run. If both runs fail, the day is logged as missed.
+GEFS file is missing, any quantile is not finite, or weather ends before 12:00 UTC on the issue day, so a backup run
+can try again. If every run fails, the day is logged as missed.
 
 ## How it works
 
@@ -72,7 +72,9 @@ python -m ef.grade             # score forecasts whose days are known
 python -m ef.page              # rebuild site/ data files
 ```
 
-`.github/workflows/daily.yml` runs these at 16:23 UTC every day, with a retry at 18:23 UTC. No API keys are needed.
+`.github/workflows/daily.yml` runs these at 16:23 UTC every day. GitHub can delay or drop scheduled runs, so backup
+runs at 16:47, 17:17, 18:23 and 19:41 UTC each make the forecast only if it has not been frozen yet. The issue time is
+recorded in every file. No API keys are needed.
 
 ## Sources
 

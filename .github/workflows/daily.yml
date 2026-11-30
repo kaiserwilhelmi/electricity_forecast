@@ -1,10 +1,14 @@
 name: Daily forecast
 
-# 16:23 UTC every day; the 18:23 run is the retry and does nothing if the day's forecast is already frozen.
+# 16:23 UTC every day. GitHub can delay or drop scheduled runs (it skipped both on Nov 29 2026), so four later
+# runs are backups; each does nothing once the day's forecast is frozen. The last one logs a missed day.
 on:
   schedule:
     - cron: "23 16 * * *"
+    - cron: "47 16 * * *"
+    - cron: "17 17 * * *"
     - cron: "23 18 * * *"
+    - cron: "41 19 * * *"
   workflow_dispatch:
 
 permissions:
@@ -76,7 +80,7 @@ jobs:
           bash /tmp/push.sh
 
       - name: Record a missed day
-        if: failure() && github.event.schedule == '23 18 * * *'
+        if: failure() && github.event.schedule == '41 19 * * *'
         run: |
           D=${{ steps.run.outputs.day }}; [ -n "$D" ] || D=$(date -u +%Y-%m-%d)
           git checkout -- . && git clean -fdq forecasts

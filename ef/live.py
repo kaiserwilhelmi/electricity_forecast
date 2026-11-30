@@ -2,7 +2,7 @@
 SHA-256 is added to forecasts/record.csv. Every rule follows the backtest (see README); only the inputs are live:
 all 31 GEFS members instead of 11, and the D run's steps 0-21 for the issue day's hours instead of ERA5. The run stops
 with a non-zero exit, freezing nothing, if any GEFS file is missing, any region has fewer than 29 complete members, any quantile is not finite,
-or weather ends before D 12Z, so the 18:23 UTC retry can run.
+or weather ends before D 12Z, so a backup run can try again.
 
 Usage: python -m ef.live [YYYY-MM-DD]   (default: today in UTC)"""
 import sys, os, json, glob, hashlib, subprocess, time, numpy as np, pandas as pd
