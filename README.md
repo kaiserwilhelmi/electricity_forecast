@@ -16,7 +16,9 @@ commit. The first forecast (Nov 28 2026) was a manual run; the headline live rec
 only, one method at a time. Forecasts made as `v1-no-correction` ran without the recent-error correction. Each run
 re-hashes every frozen file against `record.csv` and stops if one has changed. It also stops, freezing nothing, if any
 GEFS file is missing, any quantile is not finite, or weather ends before 12:00 UTC on the issue day, so a backup run
-can try again. If every run fails, the day is logged as missed.
+can try again. If every run fails, the day is logged as missed. GitHub sometimes starts scheduled runs hours late; one that starts
+after midnight UTC belongs to the previous day and never makes a forecast. A `made` row for a date supersedes a
+`missed` row for it (on Nov 30 2026 a late retry logged that day as missed at 00:31 UTC, before this rule existed).
 
 ## How it works
 

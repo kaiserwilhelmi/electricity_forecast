@@ -41,8 +41,19 @@ jobs:
 
       - name: Forecast (skipped when today's file exists)
         id: run
+        env:
+          EVENT: ${{ github.event_name }}
         run: |
           D=$(date -u +%Y-%m-%d)
+          # GitHub can start a scheduled run hours late, even after midnight UTC (Nov 29 2026). Such a run belongs to
+          # yesterday: it does nothing if yesterday's forecast exists, and otherwise logs yesterday as missed, since a
+          # forecast made after its first day has started would not be a real forecast.
+          if [ "$EVENT" = schedule ] && [ $((10#$(date -u +%H))) -lt 16 ]; then
+            D=$(date -u -d yesterday +%Y-%m-%d)
+            echo "day=$D" >> "$GITHUB_OUTPUT"; echo "made=no" >> "$GITHUB_OUTPUT"
+            if [ -f "forecasts/${D:0:4}/$D.json" ]; then echo "$D already frozen"; else echo "::warning::scheduled run started after midnight UTC; too late for $D"; echo "late=yes" >> "$GITHUB_OUTPUT"; fi
+            exit 0
+          fi
           echo "day=$D" >> "$GITHUB_OUTPUT"
           if [ -f "forecasts/${D:0:4}/$D.json" ]; then echo "already frozen"; echo "made=no" >> "$GITHUB_OUTPUT"; exit 0; fi
           python -m ef.live "$D"
@@ -80,16 +91,18 @@ jobs:
           bash /tmp/push.sh
 
       - name: Record a missed day
-        if: failure() && github.event.schedule == '41 19 * * *'
+        if: (failure() && github.event.schedule == '41 19 * * *') || steps.run.outputs.late == 'yes'
         run: |
           D=${{ steps.run.outputs.day }}; [ -n "$D" ] || D=$(date -u +%Y-%m-%d)
           git checkout -- . && git clean -fdq forecasts
           git pull --rebase origin main
           if [ ! -f "forecasts/${D:0:4}/$D.json" ]; then
             python -m ef.verify missed "$D"
-            git add forecasts/runs.csv
-            git commit -m "Missed forecast $D"
-            bash /tmp/push.sh
+            if ! git diff --quiet forecasts/runs.csv; then
+              git add forecasts/runs.csv
+              git commit -m "Missed forecast $D"
+              bash /tmp/push.sh
+            fi
           fi
 
       - uses: actions/upload-pages-artifact@v5

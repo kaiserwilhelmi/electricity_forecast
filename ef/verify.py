@@ -32,7 +32,10 @@ def main():
     print(f"verified {len(rows)} frozen forecasts")
 
 def missed(D):
+    """Log D as missed, once. A later 'made' row for the same date supersedes a 'missed' row."""
     f = f"{ROOT}/forecasts/runs.csv"
+    if os.path.exists(f) and any(r["origin"] == D for r in csv.DictReader(open(f))):
+        print("already logged", D); return
     run = [os.environ.get(k, "") for k in ("GITHUB_EVENT_NAME", "GITHUB_RUN_ID", "GITHUB_SHA")]
     with open(f, "a") as fh: fh.write(",".join([D, "", "missed", "", "scheduled", *run, ""]) + "\n")
     print("recorded missed", D)
