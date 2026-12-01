@@ -3,3 +3,4 @@ origin,issued_utc,status,method,trigger,event,run_id,workflow_sha,sha256
 2026-11-29,2026-11-29 22:49,made,v1-no-correction,scheduled,schedule,46319533816,8d7a11f24a4aa29c4d837f1b683dbc3eb9e42a1b,37f3bafd1b311b5d7de6bb9ebc308ef9688516505b53c306d47d474ee2e9ced5
 2026-11-30,,missed,,scheduled,schedule,46329461291,277f847ad90653d4e8677d86d02641b5c5a92e81,
 2026-11-30,2026-11-30 23:20,made,v1-no-correction,manual,workflow_dispatch,46535116486,41e511d8199ff4255515dd4e50770bc2f0952196,ed0b91c6d392811a3a47e38eb71e5610943bde2973dd5feccebcad992f56e51f
+2026-12-01,,missed,,scheduled,schedule,46608686205,d79aa4039e11139b58716069869e8a27d0957228,
