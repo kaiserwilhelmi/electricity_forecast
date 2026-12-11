@@ -25,18 +25,17 @@
    then method. Charts are drawn at their real pixel width so text stays 11 px or more on a phone. */
 * { box-sizing: border-box; min-width: 0; }
 body { margin: 0; background: var(--ink, #080c15); color: var(--paper, #eef2f8); font: 16px/1.6 var(--f-body, "IBM Plex Sans", -apple-system, "Segoe UI", Arial, sans-serif); overflow-x: clip; }
-.wrap { max-width: 1120px; margin: 0 auto; padding-block: 0; padding-left: max(16px, 4vw, env(safe-area-inset-left, 0px)); padding-right: max(16px, 4vw, env(safe-area-inset-right, 0px)); }
+.wrap { max-width: var(--dw-frame, 1240px); margin: 0 auto; padding: 0 var(--dw-gutter, 16px); }
 h1, h2, h3 { font-family: var(--f-head, "Space Grotesk", "IBM Plex Sans", -apple-system, "Segoe UI", Arial, sans-serif); font-weight: 600; letter-spacing: -0.015em; margin: 0; text-wrap: balance; }
 .dw-site { margin-bottom: 0; }
-footer { margin-top: 56px; padding: 24px 0 48px; border-top: 1px solid var(--rule, #25324a); color: var(--faint, #7d89a1); font-size: 14px; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
 .num { font-family: var(--f-num, "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace); font-variant-numeric: tabular-nums; }
 a { color: var(--steel, #7cc7f2); }
 
 .banner { margin: 16px 0 0; padding: 10px 14px; border: 1px solid var(--watch, #e9b23c); border-radius: 8px; color: var(--paper, #eef2f8); font-size: 15px; background: var(--ink-2, #0e1422); }
 .banner b { color: var(--watch, #e9b23c); font-weight: 600; }
-.intro { padding: 40px 0 4px; max-width: 46em; }
-.intro h1 { font-size: clamp(30px, 4.4vw, 44px); line-height: 1.12; margin-bottom: 14px; }
-.intro p { color: var(--pencil, #aab5c7); font-size: 18px; margin: 0 0 12px; }
+.intro { padding: var(--dw-top, 40px) 0 4px; max-width: 46em; }
+.intro h1 { font-size: var(--dw-h1, 44px); line-height: 1.12; margin-bottom: 14px; }
+.intro p { color: var(--pencil, #aab5c7); font-size: var(--dw-lede, 18px); margin: 0 0 12px; }
 .stamp { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 18px 0 0; font: 13px/1.5 var(--f-num, "IBM Plex Mono", ui-monospace, Menlo, monospace); color: var(--faint, #7d89a1); letter-spacing: .02em; }
 .stamp b { color: var(--paper, #eef2f8); font-weight: 400; }
 
@@ -232,9 +231,9 @@ ul.refs a { overflow-wrap: anywhere; }
     </section>
   </main>
 
-  <footer>
+  <footer class="dw-foot">
     <span>© 2026 Dawson Wilhelmi</span>
-    <span>Data: U.S. EIA, NOAA, Copernicus ERA5, U.S. Census Bureau</span>
+    <span>Hosted on GitHub Pages</span>
   </footer>
 </div>
 <script>
