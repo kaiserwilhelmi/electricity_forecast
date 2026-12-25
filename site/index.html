@@ -11,7 +11,7 @@
 <meta property="og:description" content="A 31-day forecast of daily electricity demand for the 13 U.S. Lower 48 grid regions, frozen when issued and graded against what happened.">
 <meta property="og:url" content="https://dawsonwilhelmi.com/electricity_forecast/">
 <link rel="canonical" href="https://dawsonwilhelmi.com/electricity_forecast/">
-<meta property="og:image" content="https://dawsonwilhelmi.com/og.png">
+<meta property="og:image" content="https://dawsonwilhelmi.com/og/electricity-forecast.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
@@ -34,6 +34,8 @@ a { color: var(--steel, #7cc7f2); }
 .banner { margin: 16px 0 0; padding: 10px 14px; border: 1px solid var(--watch, #e9b23c); border-radius: 8px; color: var(--paper, #eef2f8); font-size: 15px; background: var(--ink-2, #0e1422); }
 .banner b { color: var(--watch, #e9b23c); font-weight: 600; }
 .intro { padding: var(--dw-top, 40px) 0 4px; max-width: 46em; }
+/* Until the forecast file is drawn, everything under the opening text is laid out but not shown, so nothing jumps when the numbers arrive. */
+main.pre > :not(.intro), main.pre ~ footer { visibility: hidden; }
 .intro h1 { font-size: var(--dw-h1, 44px); line-height: 1.12; margin-bottom: 14px; }
 .intro p { color: var(--pencil, #aab5c7); font-size: var(--dw-lede, 18px); margin: 0 0 12px; }
 .stamp { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 18px 0 0; font: 13px/1.5 var(--f-num, "IBM Plex Mono", ui-monospace, Menlo, monospace); color: var(--faint, #7d89a1); letter-spacing: .02em; }
@@ -45,16 +47,21 @@ a { color: var(--steel, #7cc7f2); }
 .panel h2 { font-size: 18px; }
 .cap { color: var(--faint, #7d89a1); font-size: 13.5px; margin: 4px 0 12px; }
 
-.tiles { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); grid-template-rows: repeat(4, auto); gap: 6px; }
+.tiles { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); grid-template-rows: repeat(4, auto); gap: 6px; container-type: inline-size; }
 .tile { appearance: none; border: 1px solid var(--rule, #25324a); border-radius: 6px; background: var(--ink-3, #172135); color: var(--paper, #eef2f8); padding: 7px 6px 6px; text-align: left; cursor: pointer; font: inherit; min-height: 66px; display: flex; flex-direction: column; justify-content: space-between; gap: 4px; position: relative; overflow: hidden; }
 .tile .fill { position: absolute; inset: 0; background: var(--steel, #7cc7f2); opacity: var(--o, 0); pointer-events: none; }
 .tile > span { position: relative; }
 .tile .code { font: 600 13px/1.1 var(--f-head, "Space Grotesk", sans-serif); letter-spacing: .03em; }
 .tile .dev { white-space: nowrap; font: 12px/1.25 var(--f-num, "IBM Plex Mono", ui-monospace, monospace); color: var(--paper, #eef2f8); }
 .tile .dir { display: block; white-space: nowrap; font: 11.5px/1.2 var(--f-body, sans-serif); color: var(--paper, #eef2f8); }
+.tile .dir.nn { white-space: normal; color: var(--pencil, #aab5c7); }
 .tile:hover { border-color: var(--pencil, #aab5c7); }
 .tile[aria-checked="true"] { border-color: var(--steel, #7cc7f2); box-shadow: 0 0 0 2px var(--steel, #7cc7f2); }
-@media (max-width: 420px) { .tiles { gap: 4px; } .tile { padding: 6px 3px 5px; } .tile .dev { font-size: 11px; } .tile .dir { font-size: 11px; } }
+@media (max-width: 420px) { .tiles { gap: 4px; } }
+/* tiles get small on a phone and again beside the chart on a small laptop, so the tight version follows the grid's own width */
+@container (max-width: 400px) { .tile { padding: 6px 3px 5px; } .tile .dev { font-size: 11px; } .tile .dir { font-size: 11px; } }
+/* on the smallest tiles the arrow stands alone; the key under the tiles says which way is above */
+@container (max-width: 340px) { .tile .dir .wd { display: none; } .tile .dev { font-size: 10.5px; letter-spacing: -.02em; } .tile .dir.nn { font-size: 10.5px; } }
 .legend { display: flex; flex-wrap: wrap; gap: 6px 12px; margin-top: 12px; color: var(--pencil, #aab5c7); font-size: 13px; align-items: center; }
 .legend i { display: inline-block; width: 16px; height: 12px; border-radius: 2px; border: 1px solid var(--rule, #25324a); vertical-align: -2px; margin-right: 5px; background: var(--ink-3, #172135); position: relative; overflow: hidden; }
 .legend i::after { content: ""; position: absolute; inset: 0; background: var(--steel, #7cc7f2); opacity: var(--o, 0); }
@@ -133,6 +140,7 @@ ul.plain { padding-left: 1.2em; margin: 0; }
 ul.plain li { margin-bottom: 8px; }
 ul.refs a { overflow-wrap: anywhere; }
 </style>
+<noscript><style>main.pre > :not(.intro), main.pre ~ footer { visibility: visible; }</style></noscript>
 </head>
 <body>
 <a class="dw-skip" href="#main">Skip to content</a>
@@ -143,7 +151,7 @@ ul.refs a { overflow-wrap: anywhere; }
   </header>
   <div class="banner" id="banner" hidden><b>Sample.</b> This page shows a forecast from the backtest, issued Nov 25 2026. It is not a live forecast yet.</div>
 
-  <main id="main" tabindex="-1">
+  <main id="main" tabindex="-1" class="pre">
     <div class="intro">
       <h1>Electricity demand, the next 31 days</h1>
       <p>I forecast how much electricity each of the 13 U.S. grid regions will use every day for the next month, with a range for each day. A new forecast goes out once a day. Each one is frozen when it is issued and graded against what actually happened.</p>
@@ -179,14 +187,14 @@ ul.refs a { overflow-wrap: anywhere; }
         <p class="small" id="skill">Past day 14 this is a normal-weather outlook. In the 2024 to 2026 backtest it had a 17% smaller average miss than the normal for the date, and came within 1% of the same models run on past years' weather.</p>
         <p class="tail" id="tail" hidden></p>
         <div id="hstat" hidden></div>
-        <details class="nums" id="numsbox"><summary>Show the numbers</summary><div class="tscroll"><table id="numtable"></table></div></details>
+        <details class="nums" id="numsbox"><summary>Show the numbers</summary><div class="tscroll dw-scroll"><table id="numtable"></table></div></details>
       </div>
     </div>
 
     <section id="checksec">
       <h2>The latest day against the forecast</h2>
       <p id="checkcap"></p>
-      <div class="tscroll"><table id="checktab" class="check"></table></div>
+      <div class="tscroll dw-scroll"><table id="checktab" class="check"></table></div>
       <p class="small" id="checknote"></p>
     </section>
 
@@ -197,7 +205,7 @@ ul.refs a { overflow-wrap: anywhere; }
       <p>The live forecast does not yet use the last day's demand, so its first week will likely miss by more than these backtest figures.</p>
       <div class="seg" role="group" aria-label="Accuracy for"><button type="button" id="acc-reg" aria-pressed="true">Texas</button><button type="button" id="acc-all" aria-pressed="false">All 13 regions</button></div>
       <p class="small" id="acccap" style="margin-top:10px"></p>
-      <div class="tscroll acc-table"><table id="acc"></table></div>
+      <div class="tscroll dw-scroll acc-table"><table id="acc"></table></div>
       <div class="acc-cards" id="acccards"></div>
       <ul class="verdict small" id="verdict"></ul>
       <p class="small" id="rangecheck"></p>
@@ -232,8 +240,7 @@ ul.refs a { overflow-wrap: anywhere; }
   </main>
 
   <footer class="dw-foot">
-    <span>© 2026 Dawson Wilhelmi</span>
-    <span>Hosted on GitHub Pages</span>
+    <span>© Dawson Wilhelmi</span><nav aria-label="Contact"><a href="/dawson-wilhelmi-resume.pdf">Résumé</a><a href="mailto:work@dawsonwilhelmi.com">Email</a><a href="https://www.linkedin.com/in/dawsonwilhelmi/" rel="me">LinkedIn</a></nav>
   </footer>
 </div>
 <script>
@@ -251,6 +258,8 @@ const unit = () => meas === "total" ? "GWh" : "GW";
 const f0 = v => v == null ? "–" : v >= 100 ? Math.round(v).toLocaleString("en-US") : v.toFixed(1);
 const r2 = v => { const p = Math.pow(10, Math.floor(Math.log10(Math.abs(v))) - 1); return Math.round(v / p) * p; };  // two significant figures
 const hol = d => (D.holidays || {})[d];
+// shorter names for the chart, where a long one runs into its neighbors; the readout keeps the full name
+const HOLSHORT = { "Birthday of Martin Luther King, Jr.": "MLK Day", "Washington's Birthday": "Presidents' Day", "Juneteenth National Independence Day": "Juneteenth" };
 
 // ---------- map
 function normalOf(x) { return x.normal != null ? x.normal : x.normal_raw; }
@@ -262,16 +271,17 @@ function dev7(r) {
 const CLS = v => { const a = Math.abs(v); return a < 2 ? .08 : a < 5 ? .18 : a < 10 ? .30 : .42; };
 function tiles() {
   const box = document.getElementById("tiles"); box.innerHTML = "";
-  let anyRaw = false;
+  const rawNames = [], noneNames = [];
   for (const code of Object.keys(POS)) {
     const r = D.regions[code]; if (!r) continue;
     const dv = dev7(r);
     const b = document.createElement("button"); b.type = "button"; b.className = "tile"; b.setAttribute("role", "radio");
     b.style.gridColumn = POS[code][0] + 1; b.style.gridRow = POS[code][1] + 1;
     b.setAttribute("aria-checked", code === reg ? "true" : "false"); b.tabIndex = code === reg ? 0 : -1;
-    let txt = "no normal", word = "";
-    if (dv) { if (dv.raw) anyRaw = true; const up = dv.v >= 0; txt = `${Math.abs(dv.v).toFixed(1)}%${dv.raw ? "*" : ""}`; word = up ? "▲ above" : "▼ below"; }
-    b.innerHTML = `<span class="fill" style="--o:${dv ? CLS(dv.v) : 0}"></span><span class="code">${code}</span><span><span class="dev">${txt}</span><span class="dir">${word}</span></span>`;
+    let txt = "", word = "";
+    if (dv) { if (dv.raw) rawNames.push(r.name); const up = dv.v >= 0; txt = `${Math.abs(dv.v).toFixed(1)}%${dv.raw ? "*" : ""}`; word = up ? "▲ above" : "▼ below"; }
+    else noneNames.push(r.name);
+    b.innerHTML = `<span class="fill" style="--o:${dv ? CLS(dv.v) : 0}"></span><span class="code">${code}</span><span>${dv ? `<span class="dev">${txt}</span><span class="dir">${word.slice(0, 1)}<span class="wd">${word.slice(1)}</span></span>` : `<span class="dir nn">no normal</span>`}</span>`;
     b.title = r.name; b.setAttribute("aria-label", `${r.name}: next 7 days ${dv ? Math.abs(dv.v).toFixed(1) + "% " + word.slice(2) + " normal" : "no normal available"}`);
     b.addEventListener("click", () => { reg = code; sel = null; draw(); });
     b.addEventListener("keydown", e => { const ks = Object.keys(POS); let i = ks.indexOf(code); if (e.key === "ArrowRight" || e.key === "ArrowDown") i = (i + 1) % ks.length; else if (e.key === "ArrowLeft" || e.key === "ArrowUp") i = (i + ks.length - 1) % ks.length; else return; e.preventDefault(); reg = ks[i]; sel = null; draw(); document.querySelector(".tile[aria-checked=true]").focus(); });
@@ -280,7 +290,9 @@ function tiles() {
   const notes = [];
   const hs = D.regions.TEX.days.slice(0, 7).map(d => hol(d.d)).filter(Boolean);
   if (hs.length) notes.push(`<b>This week includes ${hs.join(" and ")}.</b> The normal for that day mixes past years where the same date was and was not a holiday, so it only partly allows for it.`);
-  if (anyRaw) notes.push(`<b>*</b> Florida has too many days with missing utility data in the last four weeks to scale its normal to recent levels, so its tile compares with the plain five-year average.`);
+  const list = a => a.length < 3 ? a.join(" and ") : a.slice(0, -1).join(", ") + " and " + a[a.length - 1];
+  if (rawNames.length) notes.push(`<b>*</b> ${list(rawNames)} ${rawNames.length > 1 ? "have" : "has"} too many days with missing utility data in the last four weeks to scale ${rawNames.length > 1 ? "their normals" : "its normal"} to recent levels, so ${rawNames.length > 1 ? "their tiles compare" : "its tile compares"} with the plain five-year average.`);
+  if (noneNames.length) notes.push(`<b>${list(noneNames)} ${noneNames.length > 1 ? "have" : "has"} no normal this week.</b> A normal needs the same day in at least three of the last five years, and the utility data for one of these seven days falls short. The forecast itself is not affected.`);
   const mn = document.getElementById("mapnote"); mn.innerHTML = notes.join(" "); mn.hidden = !notes.length;
   document.getElementById("rkey").textContent = Object.keys(POS).map(c => `${c} ${D.regions[c].name}`).join(" · ");
 }
@@ -375,9 +387,19 @@ function chart(r) {
   // Mondays (every other one on a phone) and holiday ticks
   let mi = 0;
   all.forEach((p, i) => { if (dt(p.d).getUTCDay() === 1) { if (!f.narrow || mi % 2 === 0) s.push(`<line x1="${X(i)}" x2="${X(i)}" y1="${f.T}" y2="${f.H - f.B}" stroke="${c.rule}" stroke-opacity=".7"/><text x="${X(i)}" y="${f.H - 8}" text-anchor="${tanc(X(i), f)}" font-size="${f.fs}" fill="${c.faint}">${fmtD(p.d)}</text>`); mi++; }
-    if (hol(p.d)) s.push(`<line x1="${X(i)}" x2="${X(i)}" y1="${f.H - f.B - 6}" y2="${f.H - f.B}" stroke="${c.watch}" stroke-width="2"/>${f.narrow ? "" : `<text x="${X(i)}" y="${f.H - f.B - 9}" text-anchor="middle" font-size="${f.fs - 1}" fill="${c.faint}">${hol(p.d)}</text>`}`); });
+    if (hol(p.d)) s.push(`<line x1="${X(i)}" x2="${X(i)}" y1="${f.H - f.B - 6}" y2="${f.H - f.B}" stroke="${c.watch}" stroke-width="2"/>${f.narrow ? "" : `<text class="holname" x="${X(i)}" y="${f.H - f.B - 9}" text-anchor="middle" font-size="${f.fs - 1}" fill="${c.faint}" paint-order="stroke" stroke="${c.ink2}" stroke-width="3">${HOLSHORT[hol(p.d)] || hol(p.d)}</text>`}`); });
   s.push(`<line id="hl" x1="0" x2="0" y1="${f.T}" y2="${f.H - f.B}" stroke="${c.paper}" stroke-opacity=".55" visibility="hidden"/><rect x="${f.L}" y="${f.T}" width="${f.W - f.L - f.R}" height="${f.H - f.T - f.B}" fill="transparent"/></svg>`);
   el.innerHTML = s.join("");
+  // a holiday name slides back in from either edge of the plot, and steps up a row when it would touch the one before it
+  const rowEnd = [-1e9, -1e9];
+  el.querySelectorAll("text.holname").forEach(tx => {
+    const w = tx.getComputedTextLength(), a = Math.max(f.L + 2, Math.min(+tx.getAttribute("x") - w / 2, f.W - f.R - 4 - w));
+    const row = rowEnd.findIndex(e => a >= e + 10);
+    if (row < 0) { tx.remove(); return; }
+    tx.setAttribute("text-anchor", "start"); tx.setAttribute("x", a.toFixed(1));
+    if (row) tx.setAttribute("y", +tx.getAttribute("y") - 14 * row);
+    rowEnd[row] = a + w;
+  });
   const ro = document.getElementById("readout");
   const read = i => {
     sel = i; const p = all[i], h = hol(p.d);
@@ -574,8 +596,10 @@ function start(data) {
   draw();
   let t, w0 = innerWidth; addEventListener("resize", () => { if (innerWidth === w0) return; w0 = innerWidth; clearTimeout(t); t = setTimeout(draw, 150); });
 }
-if (window.EF_DATA) start(window.EF_DATA);
-else fetch("data.json").then(r => r.json()).then(start).catch(() => { document.getElementById("stamp").textContent = "The forecast file did not load. Reload the page to try again."; });
+const show = () => document.getElementById("main").classList.remove("pre");
+const begin = data => { try { start(data); } finally { show(); } };
+if (window.EF_DATA) begin(window.EF_DATA);
+else fetch("data.json").then(r => r.json()).then(begin).catch(() => { show(); document.getElementById("stamp").textContent = "The forecast file did not load. Reload the page to try again."; });
 })();
 </script>
 <script src="/theme.js" defer></script>
